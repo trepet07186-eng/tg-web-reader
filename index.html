@@ -88,64 +88,6 @@ function cleanSlug(raw) {
   return (raw || "").trim().replace(/^https?:\/\/t\.me\/(?:s\/)?/i, "").replace(/^@/, "").split("/")[0].split("?")[0].trim();
 }
 
-async function fetchCustomChannelDirect(slug) {
-  const tgUrl = "https://t." + "me/s/" + slug;
-  const proxies = [
-    u => "https://api." + "allorigins.win/raw?url=" + encodeURIComponent(u),
-    u => "https://api." + "https://codetabs.com" + encodeURIComponent(u),
-    u => "https://corsproxy." + "io/?" + encodeURIComponent(u)
-  ];
-  for (const makeP of proxies) {
-    try {
-      const r = await fetch(makeP(tgUrl), { cache: "no-store" });
-      if (!r.ok) continue;
-      const html = await r.text();
-      if (!html.includes("tgme_widget_message")) continue;
-
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      const titleEl = doc.querySelector(".tgme_channel_info_header_title span");
-      const title = titleEl ? titleEl.textContent.trim() : slug;
-      feedData.channels = feedData.channels || {};
-      feedData.channels[slug] = { title: title, avatar: "" };
-
-      const wraps = Array.from(doc.querySelectorAll(".tgme_widget_message_wrap")).slice(-20);
-      const parsed = [];
-      wraps.forEach(w => {
-        const postAttr = w.querySelector(".tgme_widget_message")?.getAttribute("data-post") || "";
-        const idPart = postAttr.split("/")[1] || Math.random().toString(36).slice(2);
-        const tmEl = w.querySelector("time[datetime]");
-        const dt = tmEl ? new Date(tmEl.getAttribute("datetime")) : new Date();
-        const txtEl = w.querySelector(".tgme_widget_message_text");
-        const viewsEl = w.querySelector(".tgme_widget_message_views");
-        if (!txtEl) return;
-        const pad = n => String(n).padStart(2, "0");
-        const timeStr = `${pad(dt.getDate())}.${pad(dt.getMonth()+1)} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
-        parsed.push({
-          uid: slug + "_" + idPart,
-          channel: slug,
-          channel_title: title,
-          ts: Math.floor(dt.getTime() / 1000),
-          time_str: timeStr,
-          html: txtEl.innerHTML,
-          images: [],
-          video: "",
-          views: viewsEl ? viewsEl.textContent.trim() : "",
-          link: "https://t." + "me/" + slug + "/" + idPart
-        });
-      });
-
-      if (parsed.length > 0) {
-        feedData.posts = (feedData.posts || []).filter(p => (p.channel || "").toLowerCase() !== slug.toLowerCase()).concat(parsed);
-        feedData.posts.sort((a, b) => b.ts - a.ts);
-        renderChannels();
-        renderFeed();
-        return true;
-      }
-    } catch (e) {}
-  }
-  return false;
-}
-
 async function addChannel() {
   const inp = document.getElementById("new-ch-in");
   const slug = cleanSlug(inp.value);
@@ -158,9 +100,6 @@ async function addChannel() {
   activeFilter = slug;
   renderChannels();
   renderFeed();
-  document.getElementById("stat-txt").innerText = "Загрузка канала...";
-  const ok = await fetchCustomChannelDirect(slug);
-  document.getElementById("stat-txt").innerText = ok ? ("Обн: " + (feedData.updated_at || "готово")) : "Канал не найден или закрыт";
 }
 
 function removeChannel(e, slug) {
