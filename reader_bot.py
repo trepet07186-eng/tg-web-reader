@@ -76,7 +76,7 @@ def fetch_channel(slug):
                     post_dt = datetime.fromisoformat(tm_m.group(1).replace("Z", "+00:00")).astimezone(MSK)
                 except Exception:
                     pass
-            if (now_msk - post_dt).total_seconds() > 86400:
+            if (now_msk - post_dt).total_seconds() > 604800:
                 continue
 
             txt_html = ""
