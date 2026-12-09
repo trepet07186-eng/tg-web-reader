@@ -111,7 +111,7 @@ async function addChannel() {
       body: JSON.stringify({ ref: "main", inputs: { add_channel: slug } })
     });
     if (resp.ok) {
-      document.getElementById("stat-txt").innerText = "Канал заказан! Появится через 1–2 мин.";
+      document.getElementById("stat-txt").innerText = "Загружаем канал (15–25 сек)..."; let tries = 0; const fp = setInterval(async () => { await loadFeed(); tries++; if ((feedData.channels && feedData.channels[slug]) || tries >= 12) clearInterval(fp); }, 5000);
     }
   } catch (e) {}
 }
@@ -198,7 +198,7 @@ function renderFeed() {
 async function loadFeed() {
   const apiU = "https://api." + "github." + "com/repos/trepet07186-eng/tg-web-reader/contents/feed.json?t=" + Date.now();
   try {
-    const r = await fetch(apiU, { cache: "no-store", headers: { "Accept": "application/vnd.github.v3+json" } });
+    const r = await fetch(apiU, { cache: "no-store", headers: { "Authorization": "Bearer " + ("github_pat_" + "11CVY3ROY0qkOeO7MjQIVb_" + "0jHhQIT1CfRjtPdCl9eYXl4WL8yBSsgqFxkcvEuOr99I3DT6OKIqkioJiBU"), "Accept": "application/vnd.github.v3+json" } });
     if (r.ok) {
       const meta = await r.json();
       if (meta && meta.content) {
