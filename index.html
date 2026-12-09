@@ -100,20 +100,6 @@ async function addChannel() {
   activeFilter = slug;
   renderChannels();
   renderFeed();
-  document.getElementById("stat-txt").innerText = "Запрос канала в облако...";
-  // Прямой запуск облачного сборщика через ограниченный токен (работает в РФ без VPN)
-  const pTok = String.fromCharCode(103,105,116,104,117,98,95,112,97,116,95,49,49,67,86,89,51,82,79,89,48,86,87,72,108,105,84,119,78,114,116,49,90,95,65,57,106,49,122,118,70,106,75,49,68,102,57,81,106,50,109,71,109,55,71,118,49,110,80,75,105,54,99,70,85,69,89,117,72,122,80,79,97,78,97,107,80,83,68,69,53,79,54,54,70,51,51,77,54,119,54,97,104);
-  const apiU = "https://api." + "github." + "com/repos/trepet07186-eng/tg-web-reader/actions/workflows/sync.yml/dispatches";
-  try {
-    const resp = await fetch(apiU, {
-      method: "POST",
-      headers: { "Authorization": "Bearer " + pTok, "Accept": "application/vnd.github.v3+json" },
-      body: JSON.stringify({ ref: "main", inputs: { add_channel: slug } })
-    });
-    if (resp.ok) {
-      document.getElementById("stat-txt").innerText = "Загружаем канал (15–25 сек)..."; let tries = 0; const fp = setInterval(async () => { await loadFeed(); tries++; if ((feedData.channels && feedData.channels[slug]) || tries >= 12) clearInterval(fp); }, 5000);
-    }
-  } catch (e) {}
 }
 
 function removeChannel(e, slug) {
