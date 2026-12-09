@@ -137,29 +137,42 @@ def main():
         with open(CH_FILE, "w", encoding="utf-8") as f:
             json.dump(channels, f, ensure_ascii=False)
 
-    all_posts = []
-    ch_meta = {}
-    used_media = set()
+    prev_feed = json.load(open(FEED_FILE, "r", encoding="utf-8")) if os.path.exists(FEED_FILE) else {"channels": {}, "posts": []}
+    ch_meta = prev_feed.get("channels", {}) if new_ch else {}
+    by_ch = {}
+    if new_ch:
+        for p in prev_feed.get("posts", []):
+            c_key = p.get("channel", "")
+            if c_key and c_key != new_ch:
+                by_ch.setdefault(c_key, []).append(p)
 
-    for slug in channels:
+    target_slugs = [new_ch] if new_ch else channels
+    for slug in target_slugs:
         meta, posts = fetch_channel(slug)
         ch_meta[slug] = meta
-        if meta["avatar"]:
-            used_media.add(meta["avatar"])
-        for p in posts:
-            all_posts.append(p)
-            for im in p["images"]:
-                used_media.add(im)
-            if p["video"]:
-                used_media.add(p["video"])
+        by_ch[slug] = posts[:25]
 
+    all_posts = []
+    for c_key, plist in by_ch.items():
+        all_posts.extend(plist[:25])
     all_posts.sort(key=lambda x: x["ts"], reverse=True)
-    cleanup_old_media(used_media)
+
+    used_media = set()
+    for m in ch_meta.values():
+        if m.get("avatar"):
+            used_media.add(m["avatar"])
+    for p in all_posts:
+        for im in p.get("images", []):
+            used_media.add(im)
+        if p.get("video"):
+            used_media.add(p["video"])
+    if not new_ch:
+        cleanup_old_media(used_media)
 
     out = {
         "updated_at": datetime.now(MSK).strftime("%H:%M:%S"),
         "channels": ch_meta,
-        "posts": all_posts[:250]
+        "posts": all_posts
     }
     with open(FEED_FILE, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
