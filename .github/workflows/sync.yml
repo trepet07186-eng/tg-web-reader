@@ -1,0 +1,45 @@
+name: TG Web Reader Sync
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      add_channel:
+        description: "Channel username to add"
+        required: false
+        default: ""
+
+concurrency:
+  group: tg-reader-sync
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Scrape public channels
+        env:
+          ADD_CHANNEL: ${{ github.event.inputs.add_channel }}
+        run: python reader_bot.py
+      - name: Commit feed and media
+        run: |
+          git config user.name "TGReader-Bot"
+          git config user.email "bot@https://github.com"
+          git add channels.json feed.json media
+          if ! git diff --staged --quiet; then
+            if [ "$(git log -1 --pretty=%s)" = "Reader auto-sync" ]; then
+              git commit --amend -m "Reader auto-sync" && git push --force-with-lease
+            else
+              git commit -m "Reader auto-sync" && git push
+            fi
+          fi
