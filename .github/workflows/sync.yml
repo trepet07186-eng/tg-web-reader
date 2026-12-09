@@ -12,7 +12,7 @@ on:
 
 concurrency:
   group: tg-reader-sync
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: write
