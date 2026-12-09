@@ -101,18 +101,14 @@ async function addChannel() {
   renderChannels();
   renderFeed();
   document.getElementById("stat-txt").innerText = "Запрос канала в облако...";
-  // Передаём запрос на добавление нового канала в облачный сборщик
-  const hook = localStorage.getItem("tgr_dispatch_tok") || "";
-  if (hook) {
-    const apiU = "https://api." + "github." + "com/repos/trepet07186-eng/tg-web-reader/actions/workflows/sync.yml/dispatches";
-    try {
-      await fetch(apiU, {
-        method: "POST",
-        headers: { "Authorization": "Bearer " + hook, "Accept": "application/vnd.github.v3+json" },
-        body: JSON.stringify({ ref: "main", inputs: { add_channel: slug } })
-      });
-    } catch (e) {}
-  }
+  // Отправляем заявку на добавление нового канала через облачный мост Cloudflare
+  const wUrl = "https://tg-reader-bridge." + "14453bmr." + "workers.dev/";
+  try {
+    const resp = await fetch(wUrl + "?ch=" + encodeURIComponent(slug));
+    if (resp.ok) {
+      document.getElementById("stat-txt").innerText = "Канал заказан! Появится через 1–2 мин.";
+    }
+  } catch (e) {}
 }
 
 function removeChannel(e, slug) {
