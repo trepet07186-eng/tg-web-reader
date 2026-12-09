@@ -1,4 +1,5 @@
 import os, re, json, hashlib, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 
 MSK = timezone(timedelta(hours=3))
@@ -25,9 +26,9 @@ def download_media(url):
     if not os.path.exists(fpath):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=12) as resp:
+            with urllib.request.urlopen(req, timeout=8) as resp:
                 data = resp.read()
-                if len(data) <= 4 * 1024 * 1024:
+                if len(data) <= 3 * 1024 * 1024:
                     with open(fpath, "wb") as f:
                         f.write(data)
         except Exception:
@@ -43,24 +44,28 @@ def cleanup_old_media(used_paths):
             except Exception:
                 pass
 
-def fetch_channel(slug):
+def fetch_channel(slug, limit=20):
     url = "".join(["https://t.", "me/s/"]) + slug
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36"}
     now_msk = datetime.now(MSK)
     ch_title = slug
-    ch_avatar = ""
-    posts = []
+    av_raw = ""
+    raw_posts = []
+    media_queue = set()
+
     try:
         req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=18) as resp:
+        with urllib.request.urlopen(req, timeout=12) as resp:
             html = resp.read().decode("utf-8", errors="ignore")
         t_m = re.search(r'tgme_channel_info_header_title[^>]*><span[^>]*>([\s\S]*?)</span>', html)
         if t_m:
             ch_title = re.sub(r'<[^>]+>', '', t_m.group(1)).strip() or slug
         av_m = re.search(r'tgme_page_photo_image[^>]*><img[^>]+src="([^"]+)"', html)
         if av_m:
-            ch_avatar = download_media(av_m.group(1))
-        for ch in html.split("tgme_widget_message_wrap")[-25:]:
+            av_raw = av_m.group(1)
+            media_queue.add(av_raw)
+
+        for ch in html.split("tgme_widget_message_wrap")[-limit:]:
             id_m = re.search(rf'data-post="{re.escape(slug)}/(\d+)"', ch)
             if not id_m:
                 continue
@@ -81,34 +86,44 @@ def fetch_channel(slug):
                 raw_t = re.sub(r'<i class="emoji"[^>]*><b>([^<]+)</b></i>', r'\1', raw_t)
                 raw_t = re.sub(r'<(?!/?(?:b|strong|i|em|u|s|a|br)\b)[^>]+>', '', raw_t)
                 txt_html = raw_t.strip()
-            images = []
-            for img_u in re.findall(r"background-image:url\('([^']+)'\)", ch):
-                if "emoji" not in img_u:
-                    loc_p = download_media(img_u)
-                    if loc_p and loc_p not in images:
-                        images.append(loc_p)
-            video_url = ""
+
+            imgs_raw = [u for u in re.findall(r"background-image:url\('([^']+)'\)", ch) if "emoji" not in u][:4]
+            for u in imgs_raw:
+                media_queue.add(u)
             vid_m = re.search(r'<video[^>]+src="([^"]+)"', ch)
-            if vid_m:
-                video_url = download_media(vid_m.group(1))
-            if not txt_html and not images and not video_url:
+            vid_raw = vid_m.group(1) if vid_m else ""
+            if vid_raw:
+                media_queue.add(vid_raw)
+
+            if not txt_html and not imgs_raw and not vid_raw:
                 continue
             views_m = re.search(r'tgme_widget_message_views[^>]*>([^<]+)<', ch)
-            posts.append({
-                "uid": f"{slug}_{post_id}",
-                "channel": slug,
-                "channel_title": ch_title,
-                "ts": int(post_dt.timestamp()),
-                "time_str": post_dt.strftime("%d.%m %H:%M"),
-                "html": txt_html,
-                "images": images[:6],
-                "video": video_url,
-                "views": views_m.group(1).strip() if views_m else "",
-                "link": "".join(["https://t.", "me/"]) + f"{slug}/{post_id}"
-            })
+            raw_posts.append((post_id, post_dt, txt_html, imgs_raw, vid_raw, views_m.group(1).strip() if views_m else ""))
     except Exception as e:
         print(f"Error {slug}: {e}")
-    return {"title": ch_title, "avatar": ch_avatar}, posts
+
+    # Параллельное скачивание всех медиафайлов канала в 10 потоков
+    url_map = {}
+    if media_queue:
+        with ThreadPoolExecutor(max_workers=10) as ex:
+            results = list(ex.map(download_media, list(media_queue)))
+            url_map = dict(zip(list(media_queue), results))
+
+    posts = []
+    for post_id, post_dt, txt_html, imgs_raw, vid_raw, views in raw_posts:
+        posts.append({
+            "uid": f"{slug}_{post_id}",
+            "channel": slug,
+            "channel_title": ch_title,
+            "ts": int(post_dt.timestamp()),
+            "time_str": post_dt.strftime("%d.%m %H:%M"),
+            "html": txt_html,
+            "images": [url_map[u] for u in imgs_raw if url_map.get(u)],
+            "video": url_map.get(vid_raw, ""),
+            "views": views,
+            "link": "".join(["https://t.", "me/"]) + f"{slug}/{post_id}"
+        })
+    return {"title": ch_title, "avatar": url_map.get(av_raw, "")}, posts
 
 def main():
     channels = []
@@ -120,12 +135,10 @@ def main():
             channels = []
 
     new_ch = clean_slug(os.environ.get("ADD_CHANNEL", ""))
-    print(f"ADD_CHANNEL env='{os.environ.get('ADD_CHANNEL', '')}' -> clean='{new_ch}'")
     if new_ch and new_ch not in channels:
         channels.append(new_ch)
         with open(CH_FILE, "w", encoding="utf-8") as f:
             json.dump(channels, f, ensure_ascii=False)
-        print(f"Added {new_ch} to {CH_FILE}")
 
     prev_feed = json.load(open(FEED_FILE, "r", encoding="utf-8")) if os.path.exists(FEED_FILE) else {"channels": {}, "posts": []}
     ch_meta = prev_feed.get("channels", {}) if new_ch else {}
@@ -137,8 +150,9 @@ def main():
                 by_ch.setdefault(ck, []).append(p)
 
     target_slugs = [new_ch] if new_ch else channels
+    lim = 12 if new_ch else 20
     for slug in target_slugs:
-        meta, posts = fetch_channel(slug)
+        meta, posts = fetch_channel(slug, limit=lim)
         ch_meta[slug] = meta
         by_ch[slug] = posts[:25]
 
