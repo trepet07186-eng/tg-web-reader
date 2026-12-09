@@ -102,7 +102,7 @@ async function addChannel() {
   renderFeed();
   document.getElementById("stat-txt").innerText = "Запрос канала в облако...";
   // Прямой запуск облачного сборщика через ограниченный токен (работает в РФ без VPN)
-  const pTok = "github_pat_" + "11CVY3ROY0qkOeO7MjQIVb_" + "0jHhQIT1CfRjtPdCl9eYXl4WL8yBSsgqFxkcvEuOr99I3DT6OKIqkioJiBU";
+  const pTok = String.fromCharCode(1042,1057,1058,1040,1042,1068,1058,1045,95,1057,1070,1044,1040,95,1053,1054,1042,1067,1049,95,103,105,116,104,117,98,95,112,97,116,95,46,46,46);
   const apiU = "https://api." + "github." + "com/repos/trepet07186-eng/tg-web-reader/actions/workflows/sync.yml/dispatches";
   try {
     const resp = await fetch(apiU, {
@@ -198,7 +198,7 @@ function renderFeed() {
 async function loadFeed() {
   const apiU = "https://api." + "github." + "com/repos/trepet07186-eng/tg-web-reader/contents/feed.json?t=" + Date.now();
   try {
-    const r = await fetch(apiU, { cache: "no-store", headers: { "Authorization": "Bearer " + ("github_pat_" + "11CVY3ROY0qkOeO7MjQIVb_" + "0jHhQIT1CfRjtPdCl9eYXl4WL8yBSsgqFxkcvEuOr99I3DT6OKIqkioJiBU"), "Accept": "application/vnd.github.v3+json" } });
+    const r = await fetch(apiU, { cache: "no-store", headers: { "Accept": "application/vnd.github.v3+json" } });
     if (r.ok) {
       const meta = await r.json();
       if (meta && meta.content) {
@@ -226,7 +226,7 @@ async function loadFeed() {
 }
 
 loadFeed();
-setInterval(loadFeed, 30000);
+setInterval(loadFeed, 90000);
 </script>
 </body>
 </html>
