@@ -1,4 +1,4 @@
-import os, re, sys, json, hashlib, urllib.request
+import os, re, json, hashlib, urllib.request
 from datetime import datetime, timezone, timedelta
 
 MSK = timezone(timedelta(hours=3))
@@ -50,21 +50,17 @@ def fetch_channel(slug):
     ch_title = slug
     ch_avatar = ""
     posts = []
-
     try:
         req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=18) as resp:
             html = resp.read().decode("utf-8", errors="ignore")
-
         t_m = re.search(r'tgme_channel_info_header_title[^>]*><span[^>]*>([\s\S]*?)</span>', html)
         if t_m:
             ch_title = re.sub(r'<[^>]+>', '', t_m.group(1)).strip() or slug
         av_m = re.search(r'tgme_page_photo_image[^>]*><img[^>]+src="([^"]+)"', html)
         if av_m:
             ch_avatar = download_media(av_m.group(1))
-
-        chunks = html.split("tgme_widget_message_wrap")
-        for ch in chunks[-25:]:
+        for ch in html.split("tgme_widget_message_wrap")[-25:]:
             id_m = re.search(rf'data-post="{re.escape(slug)}/(\d+)"', ch)
             if not id_m:
                 continue
@@ -78,7 +74,6 @@ def fetch_channel(slug):
                     pass
             if (now_msk - post_dt).total_seconds() > 604800:
                 continue
-
             txt_html = ""
             txt_m = re.search(r'tgme_widget_message_text[^>]*>([\s\S]*?)</div>', ch)
             if txt_m:
@@ -86,25 +81,19 @@ def fetch_channel(slug):
                 raw_t = re.sub(r'<i class="emoji"[^>]*><b>([^<]+)</b></i>', r'\1', raw_t)
                 raw_t = re.sub(r'<(?!/?(?:b|strong|i|em|u|s|a|br)\b)[^>]+>', '', raw_t)
                 txt_html = raw_t.strip()
-
             images = []
             for img_u in re.findall(r"background-image:url\('([^']+)'\)", ch):
                 if "emoji" not in img_u:
                     loc_p = download_media(img_u)
                     if loc_p and loc_p not in images:
                         images.append(loc_p)
-
             video_url = ""
             vid_m = re.search(r'<video[^>]+src="([^"]+)"', ch)
             if vid_m:
                 video_url = download_media(vid_m.group(1))
-
             if not txt_html and not images and not video_url:
                 continue
-
             views_m = re.search(r'tgme_widget_message_views[^>]*>([^<]+)<', ch)
-            views = views_m.group(1).strip() if views_m else ""
-
             posts.append({
                 "uid": f"{slug}_{post_id}",
                 "channel": slug,
@@ -114,12 +103,11 @@ def fetch_channel(slug):
                 "html": txt_html,
                 "images": images[:6],
                 "video": video_url,
-                "views": views,
+                "views": views_m.group(1).strip() if views_m else "",
                 "link": "".join(["https://t.", "me/"]) + f"{slug}/{post_id}"
             })
     except Exception as e:
         print(f"Error {slug}: {e}")
-
     return {"title": ch_title, "avatar": ch_avatar}, posts
 
 def main():
@@ -132,19 +120,21 @@ def main():
             channels = []
 
     new_ch = clean_slug(os.environ.get("ADD_CHANNEL", ""))
+    print(f"ADD_CHANNEL env='{os.environ.get('ADD_CHANNEL', '')}' -> clean='{new_ch}'")
     if new_ch and new_ch not in channels:
         channels.append(new_ch)
         with open(CH_FILE, "w", encoding="utf-8") as f:
             json.dump(channels, f, ensure_ascii=False)
+        print(f"Added {new_ch} to {CH_FILE}")
 
     prev_feed = json.load(open(FEED_FILE, "r", encoding="utf-8")) if os.path.exists(FEED_FILE) else {"channels": {}, "posts": []}
     ch_meta = prev_feed.get("channels", {}) if new_ch else {}
     by_ch = {}
     if new_ch:
         for p in prev_feed.get("posts", []):
-            c_key = p.get("channel", "")
-            if c_key and c_key != new_ch:
-                by_ch.setdefault(c_key, []).append(p)
+            ck = p.get("channel", "")
+            if ck and ck != new_ch:
+                by_ch.setdefault(ck, []).append(p)
 
     target_slugs = [new_ch] if new_ch else channels
     for slug in target_slugs:
@@ -153,7 +143,7 @@ def main():
         by_ch[slug] = posts[:25]
 
     all_posts = []
-    for c_key, plist in by_ch.items():
+    for plist in by_ch.values():
         all_posts.extend(plist[:25])
     all_posts.sort(key=lambda x: x["ts"], reverse=True)
 
@@ -176,7 +166,7 @@ def main():
     }
     with open(FEED_FILE, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"Synced {len(channels)} channels, {len(all_posts)} posts.")
+    print(f"Done: channels={len(channels)}, posts={len(all_posts)}")
 
 if __name__ == "__main__":
     main()
