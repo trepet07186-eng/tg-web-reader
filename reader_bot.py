@@ -1,0 +1,169 @@
+import os, re, sys, json, hashlib, urllib.request
+from datetime import datetime, timezone, timedelta
+
+MSK = timezone(timedelta(hours=3))
+CH_FILE = "channels.json"
+FEED_FILE = "feed.json"
+MEDIA_DIR = "media"
+os.makedirs(MEDIA_DIR, exist_ok=True)
+
+def clean_slug(raw):
+    s = (raw or "").strip()
+    s = re.sub(r'^https?://t\.me/(?:s/)?', '', s, flags=re.I)
+    s = s.lstrip('@').split('/')[0].split('?')[0].strip()
+    return s if re.match(r'^[A-Za-z0-9_]{4,40}$', s) else ""
+
+def download_media(url):
+    if not url:
+        return ""
+    ext = ".jpg"
+    m_ext = re.search(r'\.(jpg|jpeg|png|webp|mp4)(?:\?|$)', url, re.I)
+    if m_ext:
+        ext = "." + m_ext.group(1).lower()
+    fname = hashlib.md5(url.encode("utf-8")).hexdigest()[:16] + ext
+    fpath = os.path.join(MEDIA_DIR, fname)
+    if not os.path.exists(fpath):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                data = resp.read()
+                if len(data) <= 4 * 1024 * 1024:
+                    with open(fpath, "wb") as f:
+                        f.write(data)
+        except Exception:
+            return ""
+    return f"media/{fname}" if os.path.exists(fpath) else ""
+
+def cleanup_old_media(used_paths):
+    for fn in os.listdir(MEDIA_DIR):
+        rel = f"media/{fn}"
+        if rel not in used_paths:
+            try:
+                os.remove(os.path.join(MEDIA_DIR, fn))
+            except Exception:
+                pass
+
+def fetch_channel(slug):
+    url = "".join(["https://t.", "me/s/"]) + slug
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36"}
+    now_msk = datetime.now(MSK)
+    ch_title = slug
+    ch_avatar = ""
+    posts = []
+
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=18) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+
+        t_m = re.search(r'tgme_channel_info_header_title[^>]*><span[^>]*>([\s\S]*?)</span>', html)
+        if t_m:
+            ch_title = re.sub(r'<[^>]+>', '', t_m.group(1)).strip() or slug
+        av_m = re.search(r'tgme_page_photo_image[^>]*><img[^>]+src="([^"]+)"', html)
+        if av_m:
+            ch_avatar = download_media(av_m.group(1))
+
+        chunks = html.split("tgme_widget_message_wrap")
+        for ch in chunks[-25:]:
+            id_m = re.search(rf'data-post="{re.escape(slug)}/(\d+)"', ch)
+            if not id_m:
+                continue
+            post_id = int(id_m.group(1))
+            tm_m = re.search(r'<time[^>]+datetime="([^"]+)"', ch)
+            post_dt = now_msk
+            if tm_m:
+                try:
+                    post_dt = datetime.fromisoformat(tm_m.group(1).replace("Z", "+00:00")).astimezone(MSK)
+                except Exception:
+                    pass
+            if (now_msk - post_dt).total_seconds() > 86400:
+                continue
+
+            txt_html = ""
+            txt_m = re.search(r'tgme_widget_message_text[^>]*>([\s\S]*?)</div>', ch)
+            if txt_m:
+                raw_t = txt_m.group(1)
+                raw_t = re.sub(r'<i class="emoji"[^>]*><b>([^<]+)</b></i>', r'\1', raw_t)
+                raw_t = re.sub(r'<(?!/?(?:b|strong|i|em|u|s|a|br)\b)[^>]+>', '', raw_t)
+                txt_html = raw_t.strip()
+
+            images = []
+            for img_u in re.findall(r"background-image:url\('([^']+)'\)", ch):
+                if "emoji" not in img_u:
+                    loc_p = download_media(img_u)
+                    if loc_p and loc_p not in images:
+                        images.append(loc_p)
+
+            video_url = ""
+            vid_m = re.search(r'<video[^>]+src="([^"]+)"', ch)
+            if vid_m:
+                video_url = download_media(vid_m.group(1))
+
+            if not txt_html and not images and not video_url:
+                continue
+
+            views_m = re.search(r'tgme_widget_message_views[^>]*>([^<]+)<', ch)
+            views = views_m.group(1).strip() if views_m else ""
+
+            posts.append({
+                "uid": f"{slug}_{post_id}",
+                "channel": slug,
+                "channel_title": ch_title,
+                "ts": int(post_dt.timestamp()),
+                "time_str": post_dt.strftime("%d.%m %H:%M"),
+                "html": txt_html,
+                "images": images[:6],
+                "video": video_url,
+                "views": views,
+                "link": "".join(["https://t.", "me/"]) + f"{slug}/{post_id}"
+            })
+    except Exception as e:
+        print(f"Error {slug}: {e}")
+
+    return {"title": ch_title, "avatar": ch_avatar}, posts
+
+def main():
+    channels = []
+    if os.path.exists(CH_FILE):
+        try:
+            channels = [clean_slug(x) for x in json.load(open(CH_FILE, "r", encoding="utf-8"))]
+            channels = [c for c in dict.fromkeys(channels) if c]
+        except Exception:
+            channels = []
+
+    new_ch = clean_slug(os.environ.get("ADD_CHANNEL", ""))
+    if new_ch and new_ch not in channels:
+        channels.append(new_ch)
+        with open(CH_FILE, "w", encoding="utf-8") as f:
+            json.dump(channels, f, ensure_ascii=False)
+
+    all_posts = []
+    ch_meta = {}
+    used_media = set()
+
+    for slug in channels:
+        meta, posts = fetch_channel(slug)
+        ch_meta[slug] = meta
+        if meta["avatar"]:
+            used_media.add(meta["avatar"])
+        for p in posts:
+            all_posts.append(p)
+            for im in p["images"]:
+                used_media.add(im)
+            if p["video"]:
+                used_media.add(p["video"])
+
+    all_posts.sort(key=lambda x: x["ts"], reverse=True)
+    cleanup_old_media(used_media)
+
+    out = {
+        "updated_at": datetime.now(MSK).strftime("%H:%M:%S"),
+        "channels": ch_meta,
+        "posts": all_posts[:250]
+    }
+    with open(FEED_FILE, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"Synced {len(channels)} channels, {len(all_posts)} posts.")
+
+if __name__ == "__main__":
+    main()
