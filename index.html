@@ -196,19 +196,33 @@ function renderFeed() {
 }
 
 async function loadFeed() {
-  const rawU = "https://raw." + "githubusercontent." + "com/trepet07186-eng/tg-web-reader/main/feed.json?t=" + Date.now();
-  for (const u of [rawU, "feed.json?t=" + Date.now()]) {
-    try {
-      const r = await fetch(u, { cache: "no-store" });
-      if (r.ok) {
-        feedData = await r.json();
+  const apiU = "https://api." + "github." + "com/repos/trepet07186-eng/tg-web-reader/contents/feed.json?t=" + Date.now();
+  try {
+    const r = await fetch(apiU, { cache: "no-store", headers: { "Accept": "application/vnd.github.v3+json" } });
+    if (r.ok) {
+      const meta = await r.json();
+      if (meta && meta.content) {
+        const bin = atob(meta.content.replace(/\s/g, ""));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        feedData = JSON.parse(new TextDecoder("utf-8").decode(bytes));
         document.getElementById("stat-txt").innerText = feedData.updated_at ? `Обн: ${feedData.updated_at}` : "Готово";
         renderChannels();
         renderFeed();
-        break;
+        return;
       }
-    } catch (e) {}
-  }
+    }
+  } catch (e) {}
+  const rawU = "https://raw." + "githubusercontent." + "com/trepet07186-eng/tg-web-reader/main/feed.json?t=" + Date.now();
+  try {
+    const r2 = await fetch(rawU, { cache: "no-store" });
+    if (r2.ok) {
+      feedData = await r2.json();
+      document.getElementById("stat-txt").innerText = feedData.updated_at ? `Обн: ${feedData.updated_at}` : "Готово";
+      renderChannels();
+      renderFeed();
+    }
+  } catch (e) {}
 }
 
 loadFeed();
