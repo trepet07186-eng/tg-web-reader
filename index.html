@@ -3,111 +3,166 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>TG Reader — Чтение каналов без VPN</title>
+<title>TG Reader</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#0f172a">
 <style>
   * { box-sizing:border-box; }
-  html, body { margin:0; padding:0; height:100%; background:#0b111a; color:#e2e8f0; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  .app { display:flex; height:100vh; max-width:1200px; margin:0 auto; }
-  .sidebar { width:290px; background:#111827; border-right:1px solid #1e293b; display:flex; flex-direction:column; flex-shrink:0; }
-  .sb-head { padding:14px; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center; }
-  .sb-head b { color:#38bdf8; font-size:15px; }
-  .add-box { padding:10px; border-bottom:1px solid #1e293b; display:flex; gap:6px; }
+  html, body { margin:0; padding:0; height:100%; background:#05080f; color:#e2e8f0; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .shell { position:relative; width:100%; max-width:540px; height:100vh; margin:0 auto; background:#0b111a; border-left:1px solid #1e293b; border-right:1px solid #1e293b; display:flex; flex-direction:column; overflow:hidden; }
+  .topbar { padding:8px 10px; background:#111827; border-bottom:1px solid #1e293b; display:flex; gap:6px; align-items:center; }
+  .icon-btn { background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:6px; padding:6px 9px; font-size:12px; font-weight:bold; cursor:pointer; white-space:nowrap; }
+  .icon-btn:hover { border-color:#38bdf8; }
+  .search-in { flex:1; min-width:70px; background:#0b111a; border:1px solid #334155; color:#fff; padding:6px 9px; border-radius:6px; font-size:12px; outline:none; }
+  .stat-txt { font-size:11px; color:#94a3b8; white-space:nowrap; }
+  .drawer { position:absolute; inset:0; z-index:100; background:#111827; display:none; flex-direction:column; }
+  .drawer.open { display:flex; }
+  .dr-head { padding:11px 14px; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center; }
+  .dr-head b { color:#38bdf8; font-size:14px; }
+  .add-box { padding:9px; border-bottom:1px solid #1e293b; display:flex; gap:6px; }
   .add-box input { flex:1; background:#0b111a; border:1px solid #334155; color:#fff; padding:7px 9px; border-radius:6px; font-size:12px; outline:none; }
-  .add-box button { background:#0284c7; color:#fff; border:none; border-radius:6px; padding:7px 11px; font-weight:bold; cursor:pointer; }
-  .ch-list { flex:1; overflow-y:auto; padding:6px; }
-  .ch-item { display:flex; align-items:center; justify-content:space-between; padding:9px 10px; border-radius:8px; cursor:pointer; margin-bottom:4px; }
+  .add-box button { background:#0284c7; color:#fff; border:none; border-radius:6px; padding:7px 12px; font-weight:bold; cursor:pointer; }
+  .ch-list { flex:1; overflow-y:auto; padding:6px 8px; }
+  .ch-item { display:flex; align-items:center; justify-content:space-between; padding:8px 9px; border-radius:8px; cursor:pointer; margin-bottom:3px; }
   .ch-item:hover { background:#1e293b; }
   .ch-item.active { background:#0c4a6e; color:#fff; }
   .ch-info { display:flex; align-items:center; gap:9px; overflow:hidden; }
-  .ch-av { width:32px; height:32px; border-radius:50%; background:#1e293b; object-fit:cover; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-weight:bold; color:#38bdf8; font-size:13px; }
+  .ch-av { width:28px; height:28px; border-radius:50%; background:#1e293b; object-fit:cover; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-weight:bold; color:#38bdf8; font-size:12px; }
   .ch-name { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .del-ch { background:none; border:none; color:#64748b; cursor:pointer; font-size:14px; padding:2px 6px; }
-  .main { flex:1; display:flex; flex-direction:column; overflow:hidden; background:#0b111a; }
-  .topbar { padding:10px 14px; background:#111827; border-bottom:1px solid #1e293b; display:flex; gap:8px; align-items:center; justify-content:space-between; }
-  .mob-toggle { display:none; background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:6px; padding:6px 10px; font-size:13px; cursor:pointer; }
-  .search-in { flex:1; max-width:340px; background:#0b111a; border:1px solid #334155; color:#fff; padding:6px 10px; border-radius:6px; font-size:12px; }
-  .stat-txt { font-size:11px; color:#94a3b8; white-space:nowrap; }
-  .feed { flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:12px; }
-  .post { background:#111827; border:1px solid #1e293b; border-radius:10px; padding:13px 15px; max-width:680px; width:100%; margin:0 auto; }
-  .post-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:12px; }
+  .del-ch { background:none; border:none; color:#64748b; cursor:pointer; font-size:14px; padding:4px 8px; }
+  .del-ch:hover { color:#f87171; }
+  .feed { flex:1; overflow-y:auto; padding:6px 8px; display:flex; flex-direction:column; gap:6px; }
+  .post { background:#111827; border:1px solid #1e293b; border-radius:8px; padding:9px 11px; width:100%; }
+  .post-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; font-size:11.5px; }
   .post-ch { color:#38bdf8; font-weight:bold; cursor:pointer; }
-  .post-tm { color:#64748b; font-size:11px; }
-  .post-body { font-size:14px; line-height:1.5; word-wrap:break-word; color:#f1f5f9; }
+  .post-tm { color:#64748b; font-size:10.5px; }
+  .post-body { font-size:13.5px; line-height:1.42; word-wrap:break-word; color:#f1f5f9; }
   .post-body a { color:#38bdf8; text-decoration:none; }
-  .post-media { margin-top:10px; display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:6px; }
-  .post-media img { width:100%; max-height:380px; object-fit:cover; border-radius:8px; cursor:zoom-in; background:#0b111a; }
-  .post-media video { width:100%; max-height:380px; border-radius:8px; background:#000; }
-  .post-foot { margin-top:8px; display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#64748b; }
-  .lightbox { position:fixed; inset:0; z-index:3000; background:rgba(0,0,0,0.92); display:none; align-items:center; justify-content:center; padding:16px; cursor:zoom-out; }
+  .post-media { margin-top:7px; display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:4px; }
+  .post-media img { width:100%; max-height:300px; object-fit:cover; border-radius:6px; cursor:zoom-in; background:#0b111a; }
+  .post-media video { width:100%; max-height:300px; border-radius:6px; background:#000; }
+  .post-foot { margin-top:5px; display:flex; justify-content:space-between; font-size:10.5px; color:#64748b; }
+  .cat-tabs { display:flex; gap:5px; padding:7px 9px; overflow-x:auto; border-bottom:1px solid #1e293b; flex-shrink:0; }
+  .cat-tab { background:#1e293b; color:#cbd5e1; border:1px solid #334155; border-radius:14px; padding:4px 9px; font-size:11px; cursor:pointer; white-space:nowrap; }
+  .cat-tab.active { background:#0284c7; color:#fff; border-color:#38bdf8; }
+  .cat-row { display:flex; align-items:center; justify-content:space-between; padding:8px 9px; border-bottom:1px solid #1e293b; font-size:12.5px; }
+  .cat-row label { display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; }
+  .cat-apply { padding:9px; background:#111827; border-top:1px solid #1e293b; }
+  .cat-apply button { width:100%; background:#0284c7; color:#fff; border:none; border-radius:7px; padding:9px; font-weight:bold; font-size:13px; cursor:pointer; }
+  .lightbox { position:fixed; inset:0; z-index:3000; background:rgba(0,0,0,0.92); display:none; align-items:center; justify-content:center; padding:12px; cursor:zoom-out; }
   .lightbox img { max-width:96vw; max-height:94vh; border-radius:6px; }
-  @media (max-width: 760px) {
-    .sidebar { position:fixed; inset:0 auto 0 0; z-index:2000; transform:translateX(-100%); transition:0.22s; width:280px; }
-    .sidebar.open { transform:translateX(0); box-shadow:0 0 30px rgba(0,0,0,0.9); }
-    .mob-toggle { display:inline-block; }
-  }
 </style>
 </head>
 <body>
-<div class="app">
-  <div class="sidebar" id="sidebar">
-    <div class="sb-head"><b>📡 TG Reader (без VPN)</b><button class="mob-toggle" onclick="toggleSb()">✕</button></div>
-    <div class="add-box"><input type="text" id="new-ch-in" placeholder="@канал или ссылка t.me/..." onkeydown="if(event.key==='Enter')addChannel()"><button onclick="addChannel()">+</button></div>
+<div class="shell">
+  <div class="topbar">
+    <button class="icon-btn" onclick="openDrawer('ch-drawer')">☰ Каналы (<span id="ch-cnt">0</span>)</button>
+    <button class="icon-btn" onclick="openDrawer('cat-drawer')">🔍 Каталог</button>
+    <input type="text" class="search-in" id="search-in" placeholder="Поиск..." oninput="renderFeed()">
+    <span class="stat-txt" id="stat-txt">...</span>
+  </div>
+  <div class="feed" id="feed"></div>
+  <div class="drawer" id="ch-drawer">
+    <div class="dr-head"><b>📡 Мои каналы (облако)</b><button class="icon-btn" onclick="closeDrawers()">✕</button></div>
+    <div class="add-box"><input type="text" id="new-ch-in" placeholder="@канал или ссылка..." onkeydown="if(event.key==='Enter')addChannels([this.value])"><button onclick="addChannels([document.getElementById('new-ch-in').value])">+</button></div>
     <div class="ch-list" id="ch-list"></div>
   </div>
-  <div class="main">
-    <div class="topbar"><button class="mob-toggle" onclick="toggleSb()">☰ Каналы</button><input type="text" class="search-in" id="search-in" placeholder="Поиск по тексту постов..." oninput="renderFeed()"><span class="stat-txt" id="stat-txt">Загрузка...</span></div>
-    <div class="feed" id="feed"></div>
+  <div class="drawer" id="cat-drawer">
+    <div class="dr-head"><b>🔍 Каталог каналов</b><button class="icon-btn" onclick="closeDrawers()">✕</button></div>
+    <div class="add-box"><input type="text" id="cat-q" placeholder="Поиск по каталогу..." oninput="renderCatalog()"></div>
+    <div class="cat-tabs" id="cat-tabs"></div>
+    <div class="ch-list" id="cat-list"></div>
+    <div class="cat-apply"><button id="cat-add-btn" onclick="applyCatalogSelection()">Отметьте каналы галочками</button></div>
   </div>
 </div>
 <div class="lightbox" id="lightbox" onclick="this.style.display='none'"><img id="lb-img" src=""></div>
 <script>
-const DEFAULT_CHS = ["Kazan_BPLA_716", "locatorru", "lpr1_treugolnik"];
-let myChannels = JSON.parse(localStorage.getItem("tgr_channels") || "null") || [...DEFAULT_CHS];
+const CATALOG = [
+  { cat: "Оповещения", slug: "Kazan_BPLA_716", title: "БПЛА по ПФО" },
+  { cat: "Оповещения", slug: "locatorru", title: "Локатор России" },
+  { cat: "Оповещения", slug: "lpr1_treugolnik", title: "LPR Оповещения" },
+  { cat: "Оповещения", slug: "mchs_official", title: "МЧС России" },
+  { cat: "Новости", slug: "rian_ru", title: "РИА Новости" },
+  { cat: "Новости", slug: "tass_agency", title: "ТАСС" },
+  { cat: "Новости", slug: "readovkanews", title: "Readovka" },
+  { cat: "Новости", slug: "mash", title: "Mash" },
+  { cat: "Новости", slug: "bazabazon", title: "Baza" },
+  { cat: "Новости", slug: "shot_shot", title: "SHOT" },
+  { cat: "Новости", slug: "ostorozhno_novosti", title: "Осторожно, новости" },
+  { cat: "СВО / Аналитика", slug: "boris_rozhin", title: "Colonelcassad" },
+  { cat: "СВО / Аналитика", slug: "rybar", title: "Рыбарь" },
+  { cat: "СВО / Аналитика", slug: "dva_majors", title: "Два майора" },
+  { cat: "СВО / Аналитика", slug: "milinfolive", title: "Военный Осведомитель" },
+  { cat: "СВО / Аналитика", slug: "epoddubny", title: "Поддубный" },
+  { cat: "Технологии и ИИ", slug: "ai_newz", title: "AI News" },
+  { cat: "Технологии и ИИ", slug: "exploitex", title: "Эксплойт" },
+  { cat: "Технологии и ИИ", slug: "rozetked", title: "Rozetked" },
+  { cat: "Технологии и ИИ", slug: "wylsacom", title: "Wylsacom" },
+  { cat: "Технологии и ИИ", slug: "habr_com", title: "Хабр" },
+  { cat: "Наука и космос", slug: "nplus1", title: "N + 1" },
+  { cat: "Наука и космос", slug: "roscosmos_gk", title: "Роскосмос" },
+  { cat: "Наука и космос", slug: "nakedspace", title: "Naked Science" },
+  { cat: "Авто", slug: "autoru_news", title: "Авто.ру" },
+  { cat: "Авто", slug: "zr_ru", title: "За рулём" }
+];
+
+let cloudChannels = [];
 let activeFilter = "ALL";
 let feedData = { updated_at: "", channels: {}, posts: [] };
+let activeCat = "Все";
+let selectedCatSlugs = new Set();
 
-function saveChannels() { localStorage.setItem("tgr_channels", JSON.stringify(myChannels)); }
-function toggleSb() { document.getElementById("sidebar").classList.toggle("open"); }
-function cleanSlug(raw) { return (raw || "").trim().replace(/^https?:\/\/t\.me\/(?:s\/)?/i, "").replace(/^@/, "").split("/")[0].split("?")[0].trim(); }
 function getTriggerKey() { return [106,108,119,107,120,101,98,115,100,119,98,52,52,70,89,92,54,85,82,92,51,89,90,75,111,108,87,122,81,117,119,52,93,98,68,60,109,52,125,121,73,109,78,52,71,105,60,84,109,53,112,74,112,58,74,121,52,113,83,78,108,57,102,73,88,72,92,120,75,125,83,82,100,81,100,110,83,86,71,72,56,82,57,57,73,54,54,80,57,122,57,100,107].map(n => String.fromCharCode(n - 3)).join(""); }
+function cleanSlug(raw) { return (raw || "").trim().replace(/^https?:\/\/t\.me\/(?:s\/)?/i, "").replace(/^@/, "").split("/")[0].split("?")[0].trim(); }
+function openDrawer(id) { closeDrawers(); document.getElementById(id).classList.add("open"); if (id === "cat-drawer") renderCatalog(); }
+function closeDrawers() { document.querySelectorAll(".drawer").forEach(d => d.classList.remove("open")); }
+function openLb(src) { document.getElementById("lb-img").src = src; document.getElementById("lightbox").style.display = "flex"; }
 
-async function addChannel() {
-  const inp = document.getElementById("new-ch-in");
-  const slug = cleanSlug(inp.value);
-  if (!slug || !/^[A-Za-z0-9_]{4,40}$/.test(slug)) { alert("Введите корректный @username или ссылку t.me/канал"); return; }
-  if (!myChannels.some(c => c.toLowerCase() === slug.toLowerCase())) { myChannels.push(slug); saveChannels(); }
-  inp.value = ""; activeFilter = slug; renderChannels(); renderFeed();
-  document.getElementById("stat-txt").innerText = "Подключение канала...";
+async function triggerCloudSync(inputsObj, statusLabel) {
+  document.getElementById("stat-txt").innerText = statusLabel;
   const apiU = "https://api." + "github." + "com/repos/trepet07186-eng/tg-web-reader/actions/workflows/sync.yml/dispatches";
   try {
     const r = await fetch(apiU, {
       method: "POST",
       headers: { "Authorization": "Bearer " + getTriggerKey(), "Accept": "application/vnd.github.v3+json" },
-      body: JSON.stringify({ ref: "main", inputs: { add_channel: slug } })
+      body: JSON.stringify({ ref: "main", inputs: inputsObj })
     });
     if (r.ok) {
       let tries = 0;
       const fp = setInterval(async () => {
         await loadFeed(); tries++;
-        if ((feedData.channels && feedData.channels[slug]) || tries >= 10) clearInterval(fp);
-      }, 4000);
+        if (tries >= 14) clearInterval(fp);
+      }, 2500);
     }
   } catch (e) {}
 }
 
-function removeChannel(e, slug) {
-  e.stopPropagation(); myChannels = myChannels.filter(c => c !== slug); saveChannels();
-  if (activeFilter === slug) activeFilter = "ALL";
+async function addChannels(rawList) {
+  const slugs = rawList.map(cleanSlug).filter(s => /^[A-Za-z0-9_]{4,40}$/.test(s));
+  if (!slugs.length) { alert("Введите корректный @username или ссылку"); return; }
+  document.getElementById("new-ch-in").value = "";
+  slugs.forEach(s => { if (!cloudChannels.some(c => c.toLowerCase() === s.toLowerCase())) cloudChannels.push(s); });
+  if (slugs.length === 1) activeFilter = slugs[0];
+  closeDrawers();
   renderChannels(); renderFeed();
+  await triggerCloudSync({ add_channel: slugs.join(",") }, "Подключение (" + slugs.length + ")...");
 }
 
-function selectCh(slug) { activeFilter = slug; renderChannels(); renderFeed(); document.getElementById("sidebar").classList.remove("open"); }
-function openLb(src) { document.getElementById("lb-img").src = src; document.getElementById("lightbox").style.display = "flex"; }
+async function removeChannel(e, slug) {
+  e.stopPropagation();
+  cloudChannels = cloudChannels.filter(c => c.toLowerCase() !== slug.toLowerCase());
+  if (feedData.channels) delete feedData.channels[slug];
+  feedData.posts = (feedData.posts || []).filter(p => (p.channel || "").toLowerCase() !== slug.toLowerCase());
+  if (activeFilter.toLowerCase() === slug.toLowerCase()) activeFilter = "ALL";
+  renderChannels(); renderFeed();
+  await triggerCloudSync({ del_channel: slug }, "Удаление...");
+}
+
+function selectCh(slug) { activeFilter = slug; closeDrawers(); renderChannels(); renderFeed(); }
 function renderChannels() {
+  document.getElementById("ch-cnt").textContent = cloudChannels.length;
   const list = document.getElementById("ch-list");
   list.innerHTML = "";
   const addRow = (slug, title, avUrl, isAll) => {
@@ -126,20 +181,66 @@ function renderChannels() {
     }
     list.appendChild(row);
   };
-  addRow("ALL", "Все мои каналы (" + myChannels.length + ")", "", true);
-  myChannels.forEach(slug => {
+  addRow("ALL", "Все каналы (" + cloudChannels.length + ")", "", true);
+  cloudChannels.forEach(slug => {
     const meta = (feedData.channels && feedData.channels[slug]) || {};
     addRow(slug, meta.title || slug, meta.avatar || "", false);
   });
 }
 
+function renderCatalog() {
+  const cats = ["Все", ...Array.from(new Set(CATALOG.map(x => x.cat)))];
+  const tabs = document.getElementById("cat-tabs");
+  tabs.innerHTML = "";
+  cats.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "cat-tab" + (activeCat === c ? " active" : "");
+    b.textContent = c;
+    b.onclick = () => { activeCat = c; renderCatalog(); };
+    tabs.appendChild(b);
+  });
+  const q = (document.getElementById("cat-q").value || "").trim().toLowerCase();
+  const box = document.getElementById("cat-list");
+  box.innerHTML = "";
+  const addedLow = new Set(cloudChannels.map(x => x.toLowerCase()));
+  CATALOG.filter(item => {
+    if (activeCat !== "Все" && item.cat !== activeCat) return false;
+    if (q && !item.title.toLowerCase().includes(q) && !item.slug.toLowerCase().includes(q)) return false;
+    return true;
+  }).forEach(item => {
+    const isAdded = addedLow.has(item.slug.toLowerCase());
+    const row = document.createElement("div"); row.className = "cat-row";
+    const lbl = document.createElement("label");
+    const cb = document.createElement("input"); cb.type = "checkbox";
+    cb.checked = isAdded || selectedCatSlugs.has(item.slug);
+    cb.disabled = isAdded;
+    cb.onchange = () => { if (cb.checked) selectedCatSlugs.add(item.slug); else selectedCatSlugs.delete(item.slug); updateCatBtn(); };
+    lbl.appendChild(cb);
+    const sp = document.createElement("span");
+    sp.textContent = item.title + " (@" + item.slug + ")" + (isAdded ? " — добавлен" : "");
+    if (isAdded) sp.style.color = "#64748b";
+    lbl.appendChild(sp); row.appendChild(lbl); box.appendChild(row);
+  });
+  updateCatBtn();
+}
+
+function updateCatBtn() {
+  const n = selectedCatSlugs.size;
+  document.getElementById("cat-add-btn").textContent = n ? ("Добавить выбранные (" + n + ")") : "Отметьте каналы галочками";
+}
+
+function applyCatalogSelection() {
+  if (!selectedCatSlugs.size) return;
+  const arr = Array.from(selectedCatSlugs);
+  selectedCatSlugs.clear();
+  addChannels(arr);
+}
+
 function renderFeed() {
   const q = (document.getElementById("search-in").value || "").trim().toLowerCase();
   const box = document.getElementById("feed");
-  const myLow = myChannels.map(c => c.toLowerCase());
   const list = (feedData.posts || []).filter(p => {
     const chLow = (p.channel || "").toLowerCase();
-    if (!myLow.includes(chLow)) return false;
     if (activeFilter !== "ALL" && chLow !== activeFilter.toLowerCase()) return false;
     if (q && !(p.html || "").toLowerCase().includes(q) && !(p.channel_title || "").toLowerCase().includes(q)) return false;
     return true;
@@ -147,8 +248,8 @@ function renderFeed() {
   box.innerHTML = "";
   if (!list.length) {
     const empty = document.createElement("div");
-    empty.style.cssText = "text-align:center;color:#64748b;margin-top:40px;";
-    empty.textContent = "Загрузка постов канала (15–25 сек)...";
+    empty.style.cssText = "text-align:center;color:#64748b;margin-top:40px;font-size:13px;";
+    empty.textContent = "Загрузка постов канала (15–20 сек)...";
     box.appendChild(empty); return;
   }
   list.forEach(p => {
@@ -174,21 +275,29 @@ function renderFeed() {
 
 async function loadFeed() {
   const ts = Date.now();
-  const rawU = "https://raw." + "githubusercontent." + "com/trepet07186-eng/tg-web-reader/main/feed.json?t=" + ts;
-  for (const u of ["feed.json?t=" + ts, rawU]) {
-    try {
-      const r = await fetch(u, { cache: "no-store" });
-      if (r.ok) {
-        const d = await r.json();
+  const apiU = "https://api." + "github." + "com/repos/trepet07186-eng/tg-web-reader/contents/feed.json?t=" + ts;
+  try {
+    const r = await fetch(apiU, {
+      cache: "no-store",
+      headers: { "Authorization": "Bearer " + getTriggerKey(), "Accept": "application/vnd.github.v3+json" }
+    });
+    if (r.ok) {
+      const meta = await r.json();
+      if (meta && meta.content) {
+        const bin = atob(meta.content.replace(/\s/g, ""));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const d = JSON.parse(new TextDecoder("utf-8").decode(bytes));
         if (d && Array.isArray(d.posts)) {
           feedData = d;
+          cloudChannels = Object.keys(d.channels || {});
           document.getElementById("stat-txt").innerText = feedData.updated_at ? ("Обн: " + feedData.updated_at) : "Готово";
           renderChannels(); renderFeed();
           return;
         }
       }
-    } catch (e) {}
-  }
+    }
+  } catch (e) {}
 }
 
 loadFeed();
