@@ -108,7 +108,7 @@ const CATALOG = [
   { cat: "Авто", slug: "zr_ru", title: "За рулём" }
 ];
 
-let cloudChannels = [];
+let cloudChannels = []; let pendingDel = {};
 let activeFilter = "ALL";
 let feedData = { updated_at: "", channels: {}, posts: [] };
 let activeCat = "Все";
@@ -150,7 +150,7 @@ async function addChannels(rawList) {
   await triggerCloudSync({ add_channel: slugs.join(",") }, "Подключение (" + slugs.length + ")...");
 }
 
-async function removeChannel(e, slug) {
+async function removeChannel(e, slug) { pendingDel[slug.toLowerCase()] = Date.now() + 60000;
   e.stopPropagation();
   cloudChannels = cloudChannels.filter(c => c.toLowerCase() !== slug.toLowerCase());
   if (feedData.channels) delete feedData.channels[slug];
@@ -289,8 +289,14 @@ async function loadFeed() {
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         const d = JSON.parse(new TextDecoder("utf-8").decode(bytes));
         if (d && Array.isArray(d.posts)) {
+          const nowT = Date.now();
+          Object.keys(pendingDel).forEach(k => { if (pendingDel[k] < nowT) delete pendingDel[k]; });
+          const cleanChs = {};
+          Object.keys(d.channels || {}).forEach(k => { if (!pendingDel[k.toLowerCase()]) cleanChs[k] = d.channels[k]; });
+          d.channels = cleanChs;
+          d.posts = (d.posts || []).filter(p => !pendingDel[(p.channel || "").toLowerCase()]);
           feedData = d;
-          cloudChannels = Object.keys(d.channels || {});
+          cloudChannels = Object.keys(cleanChs);
           document.getElementById("stat-txt").innerText = feedData.updated_at ? ("Обн: " + feedData.updated_at) : "Готово";
           renderChannels(); renderFeed();
           return;
