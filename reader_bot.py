@@ -134,23 +134,34 @@ def main():
         except Exception:
             channels = []
 
-    new_ch = clean_slug(os.environ.get("ADD_CHANNEL", ""))
-    if new_ch and new_ch not in channels:
-        channels.append(new_ch)
+    add_list = [clean_slug(x) for x in os.environ.get("ADD_CHANNEL", "").split(",") if clean_slug(x)]
+    del_low = {clean_slug(x).lower() for x in os.environ.get("DEL_CHANNEL", "").split(",") if clean_slug(x)}
+
+    changed_list = False
+    if del_low:
+        channels = [c for c in channels if c.lower() not in del_low]
+        changed_list = True
+    for s in add_list:
+        if not any(c.lower() == s.lower() for c in channels):
+            channels.append(s)
+            changed_list = True
+    if changed_list:
         with open(CH_FILE, "w", encoding="utf-8") as f:
             json.dump(channels, f, ensure_ascii=False)
 
     prev_feed = json.load(open(FEED_FILE, "r", encoding="utf-8")) if os.path.exists(FEED_FILE) else {"channels": {}, "posts": []}
-    ch_meta = prev_feed.get("channels", {}) if new_ch else {}
+    is_fast = bool(add_list or del_low)
+    ch_meta = {k: v for k, v in prev_feed.get("channels", {}).items() if k.lower() not in del_low} if is_fast else {}
     by_ch = {}
-    if new_ch:
+    if is_fast:
+        add_low = {s.lower() for s in add_list}
         for p in prev_feed.get("posts", []):
             ck = p.get("channel", "")
-            if ck and ck != new_ch:
+            if ck and ck.lower() not in del_low and ck.lower() not in add_low:
                 by_ch.setdefault(ck, []).append(p)
 
-    target_slugs = [new_ch] if new_ch else channels
-    lim = 12 if new_ch else 20
+    target_slugs = add_list if add_list else ([] if del_low else channels)
+    lim = 12 if add_list else 20
     for slug in target_slugs:
         meta, posts = fetch_channel(slug, limit=lim)
         ch_meta[slug] = meta
@@ -170,7 +181,7 @@ def main():
             used_media.add(im)
         if p.get("video"):
             used_media.add(p["video"])
-    if not new_ch:
+    if not is_fast:
         cleanup_old_media(used_media)
 
     out = {
