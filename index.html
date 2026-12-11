@@ -10,15 +10,23 @@
 <meta name="theme-color" content="#0f172a">
 <style>
   * { box-sizing:border-box; }
-  html, body { margin:0; padding:0; height:100%; background:#05080f; color:#e2e8f0; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  .shell { position:relative; width:100%; max-width:540px; height:100vh; margin:0 auto; background:#0b111a; border-left:1px solid #1e293b; border-right:1px solid #1e293b; display:flex; flex-direction:column; overflow:hidden; }
-  .topbar { padding:8px 10px; background:#111827; border-bottom:1px solid #1e293b; display:flex; gap:6px; align-items:center; }
-  .icon-btn { background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:6px; padding:6px 9px; font-size:12px; font-weight:bold; cursor:pointer; white-space:nowrap; }
+  html, body { margin:0; padding:0; height:100%; background:#0b111a; color:#e2e8f0; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .shell { position:relative; width:100%; height:100vh; background:#0b111a; display:flex; overflow:hidden; }
+
+  /* На ПК левая колонка каналов всегда открыта (280px), справа лента во всю ширину */
+  .drawer#ch-drawer { position:static; width:280px; flex-shrink:0; background:#111827; border-right:1px solid #1e293b; display:flex; flex-direction:column; }
+  .drawer#cat-drawer { position:fixed; inset:0; z-index:200; background:rgba(5,8,15,0.85); display:none; align-items:center; justify-content:center; padding:16px; }
+  .drawer#cat-drawer.open { display:flex; }
+  .cat-box { width:100%; max-width:560px; height:85vh; background:#111827; border:1px solid #334155; border-radius:12px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 12px 40px rgba(0,0,0,0.85); }
+
+  .main-col { flex:1; display:flex; flex-direction:column; min-width:0; height:100vh; }
+  .topbar { padding:9px 14px; background:#111827; border-bottom:1px solid #1e293b; display:flex; gap:8px; align-items:center; }
+  .mob-only { display:none; }
+  .icon-btn { background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:6px; padding:6px 10px; font-size:12px; font-weight:bold; cursor:pointer; white-space:nowrap; }
   .icon-btn:hover { border-color:#38bdf8; }
-  .search-in { flex:1; min-width:70px; background:#0b111a; border:1px solid #334155; color:#fff; padding:6px 9px; border-radius:6px; font-size:12px; outline:none; }
-  .stat-txt { font-size:11px; color:#94a3b8; white-space:nowrap; }
-  .drawer { position:absolute; inset:0; z-index:100; background:#111827; display:none; flex-direction:column; }
-  .drawer.open { display:flex; }
+  .search-in { flex:1; max-width:420px; background:#0b111a; border:1px solid #334155; color:#fff; padding:6px 10px; border-radius:6px; font-size:12.5px; outline:none; }
+  .stat-txt { margin-left:auto; font-size:11.5px; color:#94a3b8; white-space:nowrap; }
+
   .dr-head { padding:11px 14px; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center; }
   .dr-head b { color:#38bdf8; font-size:14px; }
   .add-box { padding:9px; border-bottom:1px solid #1e293b; display:flex; gap:6px; }
@@ -33,48 +41,68 @@
   .ch-name { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .del-ch { background:none; border:none; color:#64748b; cursor:pointer; font-size:14px; padding:4px 8px; }
   .del-ch:hover { color:#f87171; }
-  .feed { flex:1; overflow-y:auto; padding:6px 8px; display:flex; flex-direction:column; gap:6px; }
-  .post { background:#111827; border:1px solid #1e293b; border-radius:8px; padding:9px 11px; width:100%; }
-  .post-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; font-size:11.5px; }
+
+  /* Лента на ПК: широкая 1 колонка (до 840px) или 2 колонки на весь экран */
+  .feed { flex:1; overflow-y:auto; padding:12px 16px; display:flex; flex-direction:column; gap:10px; align-items:center; }
+  .feed.grid2 { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); align-items:start; gap:12px; }
+  .post { background:#111827; border:1px solid #1e293b; border-radius:9px; padding:11px 14px; width:100%; max-width:840px; }
+  .feed.grid2 .post { max-width:none; }
+  .post-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:12px; }
   .post-ch { color:#38bdf8; font-weight:bold; cursor:pointer; }
-  .post-tm { color:#64748b; font-size:10.5px; }
-  .post-body { font-size:13.5px; line-height:1.42; word-wrap:break-word; color:#f1f5f9; }
+  .post-tm { color:#64748b; font-size:11px; }
+  .post-body { font-size:14px; line-height:1.48; word-wrap:break-word; color:#f1f5f9; }
   .post-body a { color:#38bdf8; text-decoration:none; }
-  .post-media { margin-top:7px; display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:4px; }
-  .post-media img { width:100%; max-height:300px; object-fit:cover; border-radius:6px; cursor:zoom-in; background:#0b111a; }
-  .post-media video { width:100%; max-height:300px; border-radius:6px; background:#000; }
-  .post-foot { margin-top:5px; display:flex; justify-content:space-between; font-size:10.5px; color:#64748b; }
-  .cat-tabs { display:flex; gap:5px; padding:7px 9px; overflow-x:auto; border-bottom:1px solid #1e293b; flex-shrink:0; }
-  .cat-tab { background:#1e293b; color:#cbd5e1; border:1px solid #334155; border-radius:14px; padding:4px 9px; font-size:11px; cursor:pointer; white-space:nowrap; }
+  .post-media { margin-top:8px; display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:6px; }
+  .post-media img { width:100%; max-height:360px; object-fit:cover; border-radius:7px; cursor:zoom-in; background:#0b111a; }
+  .post-media video { width:100%; max-height:360px; border-radius:7px; background:#000; }
+  .post-foot { margin-top:7px; display:flex; justify-content:space-between; font-size:11px; color:#64748b; }
+
+  .cat-tabs { display:flex; gap:5px; padding:8px 10px; overflow-x:auto; border-bottom:1px solid #1e293b; flex-shrink:0; }
+  .cat-tab { background:#1e293b; color:#cbd5e1; border:1px solid #334155; border-radius:14px; padding:4px 10px; font-size:11px; cursor:pointer; white-space:nowrap; }
   .cat-tab.active { background:#0284c7; color:#fff; border-color:#38bdf8; }
-  .cat-row { display:flex; align-items:center; justify-content:space-between; padding:8px 9px; border-bottom:1px solid #1e293b; font-size:12.5px; }
+  .cat-row { display:flex; align-items:center; justify-content:space-between; padding:8px 10px; border-bottom:1px solid #1e293b; font-size:13px; }
   .cat-row label { display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; }
-  .cat-apply { padding:9px; background:#111827; border-top:1px solid #1e293b; }
-  .cat-apply button { width:100%; background:#0284c7; color:#fff; border:none; border-radius:7px; padding:9px; font-weight:bold; font-size:13px; cursor:pointer; }
+  .cat-apply { padding:10px; background:#111827; border-top:1px solid #1e293b; }
+  .cat-apply button { width:100%; background:#0284c7; color:#fff; border:none; border-radius:7px; padding:10px; font-weight:bold; font-size:13px; cursor:pointer; }
   .lightbox { position:fixed; inset:0; z-index:3000; background:rgba(0,0,0,0.92); display:none; align-items:center; justify-content:center; padding:12px; cursor:zoom-out; }
   .lightbox img { max-width:96vw; max-height:94vh; border-radius:6px; }
+
+  /* Мобильная адаптация (<= 860px) */
+  @media (max-width: 860px) {
+    .mob-only { display:inline-block; }
+    .desk-only { display:none; }
+    .drawer#ch-drawer { position:fixed; inset:0 auto 0 0; z-index:150; width:285px; display:none; box-shadow:0 0 30px rgba(0,0,0,0.9); }
+    .drawer#ch-drawer.open { display:flex; }
+    .feed { padding:8px; }
+    .feed.grid2 { display:flex; flex-direction:column; }
+  }
 </style>
 </head>
 <body>
 <div class="shell">
-  <div class="topbar">
-    <button class="icon-btn" onclick="openDrawer('ch-drawer')">☰ Каналы (<span id="ch-cnt">0</span>)</button>
-    <button class="icon-btn" onclick="openDrawer('cat-drawer')">🔍 Каталог</button>
-    <input type="text" class="search-in" id="search-in" placeholder="Поиск..." oninput="renderFeed()">
-    <span class="stat-txt" id="stat-txt">...</span>
-  </div>
-  <div class="feed" id="feed"></div>
   <div class="drawer" id="ch-drawer">
-    <div class="dr-head"><b>📡 Мои каналы (облако)</b><button class="icon-btn" onclick="closeDrawers()">✕</button></div>
+    <div class="dr-head"><b>📡 Мои каналы</b><button class="icon-btn mob-only" onclick="closeDrawers()">✕</button></div>
     <div class="add-box"><input type="text" id="new-ch-in" placeholder="@канал или ссылка..." onkeydown="if(event.key==='Enter')addChannels([this.value])"><button onclick="addChannels([document.getElementById('new-ch-in').value])">+</button></div>
     <div class="ch-list" id="ch-list"></div>
   </div>
-  <div class="drawer" id="cat-drawer">
-    <div class="dr-head"><b>🔍 Каталог каналов</b><button class="icon-btn" onclick="closeDrawers()">✕</button></div>
-    <div class="add-box"><input type="text" id="cat-q" placeholder="Поиск по каталогу..." oninput="renderCatalog()"></div>
-    <div class="cat-tabs" id="cat-tabs"></div>
-    <div class="ch-list" id="cat-list"></div>
-    <div class="cat-apply"><button id="cat-add-btn" onclick="applyCatalogSelection()">Отметьте каналы галочками</button></div>
+  <div class="main-col">
+    <div class="topbar">
+      <button class="icon-btn mob-only" onclick="openDrawer('ch-drawer')">☰ Каналы (<span id="ch-cnt">0</span>)</button>
+      <button class="icon-btn" onclick="openDrawer('cat-drawer')">🔍 Каталог</button>
+      <button class="icon-btn desk-only" id="grid-btn" onclick="toggleGrid()">▦ 2 колонки</button>
+      <input type="text" class="search-in" id="search-in" placeholder="Поиск по текстам постов..." oninput="renderFeed()">
+      <span class="stat-txt" id="stat-txt">...</span>
+    </div>
+    <div class="feed" id="feed"></div>
+  </div>
+  <div class="drawer" id="cat-drawer" onclick="if(event.target===this)closeDrawers()">
+    <div class="cat-box">
+      <div class="dr-head"><b>🔍 Каталог каналов</b><button class="icon-btn" onclick="closeDrawers()">✕</button></div>
+      <div class="add-box"><input type="text" id="cat-q" placeholder="Поиск по каталогу..." oninput="renderCatalog()"></div>
+      <div class="cat-tabs" id="cat-tabs"></div>
+      <div class="ch-list" id="cat-list"></div>
+      <div class="cat-apply"><button id="cat-add-btn" onclick="applyCatalogSelection()">Отметьте каналы галочками</button></div>
+    </div>
   </div>
 </div>
 <div class="lightbox" id="lightbox" onclick="this.style.display='none'"><img id="lb-img" src=""></div>
@@ -160,7 +188,7 @@ async function removeChannel(e, slug) { pendingDel[slug.toLowerCase()] = Date.no
   await triggerCloudSync({ del_channel: slug }, "Удаление...");
 }
 
-function selectCh(slug) { activeFilter = slug; closeDrawers(); renderChannels(); renderFeed(); }
+function toggleGrid() { const f = document.getElementById("feed"); const is2 = f.classList.toggle("grid2"); document.getElementById("grid-btn").textContent = is2 ? "▤ 1 колонка" : "▦ 2 колонки"; } function selectCh(slug) { activeFilter = slug; closeDrawers(); renderChannels(); renderFeed(); }
 function renderChannels() {
   document.getElementById("ch-cnt").textContent = cloudChannels.length;
   const list = document.getElementById("ch-list");
