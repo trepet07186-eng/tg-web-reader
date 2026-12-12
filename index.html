@@ -89,7 +89,7 @@
     <div class="topbar">
       <button class="icon-btn mob-only" onclick="openDrawer('ch-drawer')">☰ Каналы (<span id="ch-cnt">0</span>)</button>
       <button class="icon-btn" onclick="openDrawer('cat-drawer')">🔍 Каталог</button>
-      <button class="icon-btn desk-only" id="grid-btn" onclick="toggleGrid()">▦ 2 колонки</button>
+      <button class="icon-btn desk-only" id="grid-btn" onclick="toggleGrid()">▦ 2 колонки</button><button class="icon-btn" id="snd-btn" onclick="toggleSound()" title="Звук новых постов">🔔</button>
       <input type="text" class="search-in" id="search-in" placeholder="Поиск по текстам постов..." oninput="renderFeed()">
       <span class="stat-txt" id="stat-txt">...</span>
     </div>
@@ -122,7 +122,7 @@ async function loadCatalogFile() {
 }
 loadCatalogFile();
 
-let cloudChannels = []; let pendingDel = JSON.parse(localStorage.getItem("tgr_pdel") || "{}");
+let cloudChannels = []; let pendingDel = JSON.parse(localStorage.getItem("tgr_pdel") || "{}"); let pendingAdd = {}; let soundOn = localStorage.getItem("tgr_snd") !== "0"; let lastMaxTs = 0;
 let activeFilter = "ALL";
 let feedData = { updated_at: "", channels: {}, posts: [] };
 let activeCat = "Все";
@@ -146,18 +146,44 @@ async function triggerCloudSync(inputsObj, statusLabel) {
     if (r.ok) {
       let tries = 0;
       const fp = setInterval(async () => {
-        await loadFeed(); tries++;
+        await document.getElementById("snd-btn").textContent = soundOn ? "🔔" : "🔕"; loadFeed(); tries++;
         if (tries >= 14) clearInterval(fp);
       }, 2500);
     }
   } catch (e) {}
 }
 
+function toggleSound() {
+  soundOn = !soundOn;
+  localStorage.setItem("tgr_snd", soundOn ? "1" : "0");
+  document.getElementById("snd-btn").textContent = soundOn ? "🔔" : "🔕";
+  if (soundOn) playSoftPop();
+}
+function playSoftPop() {
+  if (!soundOn) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = playSoftPop.ctx || (playSoftPop.ctx = new AC());
+    if (ctx.state === "suspended") ctx.resume();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    const t = ctx.currentTime;
+    osc.frequency.setValueAtTime(175, t);
+    osc.frequency.exponentialRampToValueAtTime(88, t + 0.085);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.14, t + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); osc.stop(t + 0.1);
+  } catch (e) {}
+}
 async function addChannels(rawList) {
   const slugs = rawList.map(cleanSlug).filter(s => /^[A-Za-z0-9_]{4,40}$/.test(s));
   if (!slugs.length) { alert("Введите корректный @username или ссылку"); return; }
   document.getElementById("new-ch-in").value = "";
-  slugs.forEach(s => { if (!cloudChannels.some(c => c.toLowerCase() === s.toLowerCase())) cloudChannels.push(s); });
+  slugs.forEach(s => { pendingAdd[s.toLowerCase()] = Date.now() + 90000; delete pendingDel[s.toLowerCase()]; if (!cloudChannels.some(c => c.toLowerCase() === s.toLowerCase())) cloudChannels.push(s); }); localStorage.setItem("tgr_pdel", JSON.stringify(pendingDel));
   if (slugs.length === 1) activeFilter = slugs[0];
   closeDrawers();
   renderChannels(); renderFeed();
@@ -357,8 +383,16 @@ async function loadFeed() {
           Object.keys(d.channels || {}).forEach(k => { if (!pendingDel[k.toLowerCase()]) cleanChs[k] = d.channels[k]; });
           d.channels = cleanChs;
           d.posts = (d.posts || []).filter(p => !pendingDel[(p.channel || "").toLowerCase()]);
+          Object.keys(pendingAdd).forEach(k => { if (pendingAdd[k] < nowT || cleanChs[k] || Object.keys(cleanChs).some(x => x.toLowerCase() === k)) delete pendingAdd[k]; });
+          const mergedList = Object.keys(cleanChs);
+          Object.keys(pendingAdd).forEach(k => { if (!mergedList.some(x => x.toLowerCase() === k)) mergedList.push(k); });
+
+          const curMaxTs = (d.posts && d.posts.length) ? Math.max(...d.posts.map(p => p.ts || 0)) : 0;
+          if (lastMaxTs > 0 && curMaxTs > lastMaxTs) playSoftPop();
+          if (curMaxTs > 0) lastMaxTs = curMaxTs;
+
           feedData = d;
-          cloudChannels = Object.keys(cleanChs);
+          cloudChannels = mergedList;
           document.getElementById("stat-txt").innerText = feedData.updated_at ? ("Обн: " + feedData.updated_at) : "Готово";
           renderChannels(); renderFeed();
           return;
@@ -368,7 +402,7 @@ async function loadFeed() {
   } catch (e) {}
 }
 
-loadFeed();
+document.getElementById("snd-btn").textContent = soundOn ? "🔔" : "🔕"; loadFeed();
 setInterval(loadFeed, 60000);
 </script>
 </body>
