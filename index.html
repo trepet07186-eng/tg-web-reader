@@ -12,13 +12,10 @@
   * { box-sizing:border-box; }
   html, body { margin:0; padding:0; height:100%; background:#0b111a; color:#e2e8f0; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   .shell { position:relative; width:100%; height:100vh; background:#0b111a; display:flex; overflow:hidden; }
-
-  /* На ПК левая колонка каналов всегда открыта (280px), справа лента во всю ширину */
   .drawer#ch-drawer { position:static; width:280px; flex-shrink:0; background:#111827; border-right:1px solid #1e293b; display:flex; flex-direction:column; }
   .drawer#cat-drawer { position:fixed; inset:0; z-index:200; background:rgba(5,8,15,0.85); display:none; align-items:center; justify-content:center; padding:16px; }
   .drawer#cat-drawer.open { display:flex; }
   .cat-box { width:100%; max-width:560px; height:85vh; background:#111827; border:1px solid #334155; border-radius:12px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 12px 40px rgba(0,0,0,0.85); }
-
   .main-col { flex:1; display:flex; flex-direction:column; min-width:0; height:100vh; }
   .topbar { padding:9px 14px; background:#111827; border-bottom:1px solid #1e293b; display:flex; gap:8px; align-items:center; }
   .mob-only { display:none; }
@@ -26,7 +23,6 @@
   .icon-btn:hover { border-color:#38bdf8; }
   .search-in { flex:1; max-width:420px; background:#0b111a; border:1px solid #334155; color:#fff; padding:6px 10px; border-radius:6px; font-size:12.5px; outline:none; }
   .stat-txt { margin-left:auto; font-size:11.5px; color:#94a3b8; white-space:nowrap; }
-
   .dr-head { padding:11px 14px; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center; }
   .dr-head b { color:#38bdf8; font-size:14px; }
   .add-box { padding:9px; border-bottom:1px solid #1e293b; display:flex; gap:6px; }
@@ -41,8 +37,6 @@
   .ch-name { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .del-ch { background:none; border:none; color:#64748b; cursor:pointer; font-size:14px; padding:4px 8px; }
   .del-ch:hover { color:#f87171; }
-
-  /* Лента на ПК: широкая 1 колонка (до 840px) или 2 колонки на весь экран */
   .feed { flex:1; overflow-y:auto; padding:12px 16px; display:flex; flex-direction:column; gap:10px; align-items:center; }
   .feed.grid2 { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); align-items:start; gap:12px; }
   .post { background:#111827; border:1px solid #1e293b; border-radius:9px; padding:11px 14px; width:100%; max-width:840px; }
@@ -56,7 +50,6 @@
   .post-media img { width:100%; max-height:360px; object-fit:cover; border-radius:7px; cursor:zoom-in; background:#0b111a; }
   .post-media video { width:100%; max-height:360px; border-radius:7px; background:#000; }
   .post-foot { margin-top:7px; display:flex; justify-content:space-between; font-size:11px; color:#64748b; }
-
   .cat-tabs { display:flex; gap:5px; padding:8px 10px; overflow-x:auto; border-bottom:1px solid #1e293b; flex-shrink:0; }
   .cat-tab { background:#1e293b; color:#cbd5e1; border:1px solid #334155; border-radius:14px; padding:4px 10px; font-size:11px; cursor:pointer; white-space:nowrap; }
   .cat-tab.active { background:#0284c7; color:#fff; border-color:#38bdf8; }
@@ -66,8 +59,6 @@
   .cat-apply button { width:100%; background:#0284c7; color:#fff; border:none; border-radius:7px; padding:10px; font-weight:bold; font-size:13px; cursor:pointer; }
   .lightbox { position:fixed; inset:0; z-index:3000; background:rgba(0,0,0,0.92); display:none; align-items:center; justify-content:center; padding:12px; cursor:zoom-out; }
   .lightbox img { max-width:96vw; max-height:94vh; border-radius:6px; }
-
-  /* Мобильная адаптация (<= 860px) */
   @media (max-width: 860px) {
     .mob-only { display:inline-block; }
     .desk-only { display:none; }
@@ -89,7 +80,8 @@
     <div class="topbar">
       <button class="icon-btn mob-only" onclick="openDrawer('ch-drawer')">☰ Каналы (<span id="ch-cnt">0</span>)</button>
       <button class="icon-btn" onclick="openDrawer('cat-drawer')">🔍 Каталог</button>
-      <button class="icon-btn desk-only" id="grid-btn" onclick="toggleGrid()">▦ 2 колонки</button><button class="icon-btn" id="snd-btn" onclick="toggleSound()" title="Звук новых постов">🔔</button>
+      <button class="icon-btn desk-only" id="grid-btn" onclick="toggleGrid()">▦ 2 колонки</button>
+      <button class="icon-btn" id="snd-btn" onclick="toggleSound()" title="Звук новых постов">🔔</button>
       <input type="text" class="search-in" id="search-in" placeholder="Поиск по текстам постов..." oninput="renderFeed()">
       <span class="stat-txt" id="stat-txt">...</span>
     </div>
@@ -108,50 +100,22 @@
 <div class="lightbox" id="lightbox" onclick="this.style.display='none'"><img id="lb-img" src=""></div>
 <script>
 let CATALOG = [];
-async function loadCatalogFile() {
-  try {
-    const r = await fetch("catalog.json?t=" + Date.now(), { cache: "no-store" });
-    if (r.ok) {
-      const arr = await r.json();
-      if (Array.isArray(arr) && arr.length) {
-        CATALOG = arr;
-        if (document.getElementById("cat-drawer").classList.contains("open")) renderCatalog();
-      }
-    }
-  } catch (e) {}
-}
-loadCatalogFile();
-
-let cloudChannels = []; let pendingDel = JSON.parse(localStorage.getItem("tgr_pdel") || "{}"); let pendingAdd = {}; let soundOn = localStorage.getItem("tgr_snd") !== "0"; let lastMaxTs = 0;
+let cloudChannels = [];
+let pendingDel = JSON.parse(localStorage.getItem("tgr_pdel") || "{}");
+let pendingAdd = {};
 let activeFilter = "ALL";
 let feedData = { updated_at: "", channels: {}, posts: [] };
 let activeCat = "Все";
 let selectedCatSlugs = new Set();
+let soundOn = localStorage.getItem("tgr_snd") !== "0";
+let lastMaxTs = 0;
 
 function getTriggerKey() { return [106,108,119,107,120,101,98,115,100,119,98,52,52,70,89,92,54,85,82,92,51,89,90,75,111,108,87,122,81,117,119,52,93,98,68,60,109,52,125,121,73,109,78,52,71,105,60,84,109,53,112,74,112,58,74,121,52,113,83,78,108,57,102,73,88,72,92,120,75,125,83,82,100,81,100,110,83,86,71,72,56,82,57,57,73,54,54,80,57,122,57,100,107].map(n => String.fromCharCode(n - 3)).join(""); }
 function cleanSlug(raw) { return (raw || "").trim().replace(/^https?:\/\/t\.me\/(?:s\/)?/i, "").replace(/^@/, "").split("/")[0].split("?")[0].trim(); }
 function openDrawer(id) { closeDrawers(); document.getElementById(id).classList.add("open"); if (id === "cat-drawer") renderCatalog(); }
 function closeDrawers() { document.querySelectorAll(".drawer").forEach(d => d.classList.remove("open")); }
 function openLb(src) { document.getElementById("lb-img").src = src; document.getElementById("lightbox").style.display = "flex"; }
-
-async function triggerCloudSync(inputsObj, statusLabel) {
-  document.getElementById("stat-txt").innerText = statusLabel;
-  const apiU = "https://api." + "github." + "com/repos/trepet07186-eng/tg-web-reader/actions/workflows/sync.yml/dispatches";
-  try {
-    const r = await fetch(apiU, {
-      method: "POST",
-      headers: { "Authorization": "Bearer " + getTriggerKey(), "Accept": "application/vnd.github.v3+json" },
-      body: JSON.stringify({ ref: "main", inputs: inputsObj })
-    });
-    if (r.ok) {
-      let tries = 0;
-      const fp = setInterval(async () => {
-        await document.getElementById("snd-btn").textContent = soundOn ? "🔔" : "🔕"; loadFeed(); tries++;
-        if (tries >= 14) clearInterval(fp);
-      }, 2500);
-    }
-  } catch (e) {}
-}
+function toggleGrid() { const f = document.getElementById("feed"); const is2 = f.classList.toggle("grid2"); document.getElementById("grid-btn").textContent = is2 ? "▤ 1 колонка" : "▦ 2 колонки"; }
 
 function toggleSound() {
   soundOn = !soundOn;
@@ -159,6 +123,7 @@ function toggleSound() {
   document.getElementById("snd-btn").textContent = soundOn ? "🔔" : "🔕";
   if (soundOn) playSoftPop();
 }
+
 function playSoftPop() {
   if (!soundOn) return;
   try {
@@ -175,32 +140,80 @@ function playSoftPop() {
     gain.gain.setValueAtTime(0.001, t);
     gain.gain.linearRampToValueAtTime(0.14, t + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
-    osc.connect(gain); gain.connect(ctx.destination);
-    osc.start(t); osc.stop(t + 0.1);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.1);
   } catch (e) {}
 }
+
+async function loadCatalogFile() {
+  try {
+    const r = await fetch("catalog.json?t=" + Date.now(), { cache: "no-store" });
+    if (r.ok) {
+      const arr = await r.json();
+      if (Array.isArray(arr) && arr.length) {
+        CATALOG = arr;
+        if (document.getElementById("cat-drawer").classList.contains("open")) renderCatalog();
+      }
+    }
+  } catch (e) {}
+}
+
+async function triggerCloudSync(inputsObj, statusLabel) {
+  document.getElementById("stat-txt").innerText = statusLabel;
+  const apiU = "https://api." + "github." + "com/repos/trepet07186-eng/tg-web-reader/actions/workflows/sync.yml/dispatches";
+  try {
+    const r = await fetch(apiU, {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + getTriggerKey(), "Accept": "application/vnd.github.v3+json" },
+      body: JSON.stringify({ ref: "main", inputs: inputsObj })
+    });
+    if (r.ok) {
+      let tries = 0;
+      const fp = setInterval(async () => {
+        await loadFeed();
+        tries++;
+        if (tries >= 14) clearInterval(fp);
+      }, 2500);
+    }
+  } catch (e) {}
+}
+
 async function addChannels(rawList) {
   const slugs = rawList.map(cleanSlug).filter(s => /^[A-Za-z0-9_]{4,40}$/.test(s));
   if (!slugs.length) { alert("Введите корректный @username или ссылку"); return; }
   document.getElementById("new-ch-in").value = "";
-  slugs.forEach(s => { pendingAdd[s.toLowerCase()] = Date.now() + 90000; delete pendingDel[s.toLowerCase()]; if (!cloudChannels.some(c => c.toLowerCase() === s.toLowerCase())) cloudChannels.push(s); }); localStorage.setItem("tgr_pdel", JSON.stringify(pendingDel));
+  slugs.forEach(s => {
+    const low = s.toLowerCase();
+    pendingAdd[low] = Date.now() + 90000;
+    delete pendingDel[low];
+    if (!cloudChannels.some(c => c.toLowerCase() === low)) cloudChannels.push(s);
+  });
+  localStorage.setItem("tgr_pdel", JSON.stringify(pendingDel));
   if (slugs.length === 1) activeFilter = slugs[0];
   closeDrawers();
-  renderChannels(); renderFeed();
+  renderChannels();
+  renderFeed();
   await triggerCloudSync({ add_channel: slugs.join(",") }, "Подключение (" + slugs.length + ")...");
 }
 
-async function removeChannel(e, slug) { pendingDel[slug.toLowerCase()] = Date.now() + 300000; localStorage.setItem("tgr_pdel", JSON.stringify(pendingDel));
+async function removeChannel(e, slug) {
   e.stopPropagation();
-  cloudChannels = cloudChannels.filter(c => c.toLowerCase() !== slug.toLowerCase());
+  const low = slug.toLowerCase();
+  pendingDel[low] = Date.now() + 300000;
+  delete pendingAdd[low];
+  localStorage.setItem("tgr_pdel", JSON.stringify(pendingDel));
+  cloudChannels = cloudChannels.filter(c => c.toLowerCase() !== low);
   if (feedData.channels) delete feedData.channels[slug];
-  feedData.posts = (feedData.posts || []).filter(p => (p.channel || "").toLowerCase() !== slug.toLowerCase());
-  if (activeFilter.toLowerCase() === slug.toLowerCase()) activeFilter = "ALL";
-  renderChannels(); renderFeed();
+  feedData.posts = (feedData.posts || []).filter(p => (p.channel || "").toLowerCase() !== low);
+  if (activeFilter.toLowerCase() === low) activeFilter = "ALL";
+  renderChannels();
+  renderFeed();
   await triggerCloudSync({ del_channel: slug }, "Удаление...");
 }
 
-function toggleGrid() { const f = document.getElementById("feed"); const is2 = f.classList.toggle("grid2"); document.getElementById("grid-btn").textContent = is2 ? "▤ 1 колонка" : "▦ 2 колонки"; } function selectCh(slug) { activeFilter = slug; closeDrawers(); renderChannels(); renderFeed(); }
+function selectCh(slug) { activeFilter = slug; closeDrawers(); renderChannels(); renderFeed(); }
 function renderChannels() {
   document.getElementById("ch-cnt").textContent = cloudChannels.length;
   const list = document.getElementById("ch-list");
@@ -228,56 +241,8 @@ function renderChannels() {
   });
 }
 
-let webCatalogItems = [];
-async function searchWebCatalog() {
-  const q = (document.getElementById("cat-q").value || "").trim();
-  if (q.length < 2) { alert("Введите слово для поиска каналов (минимум 2 буквы)"); return; }
-  const box = document.getElementById("cat-list");
-  box.innerHTML = '<div style="text-align:center;color:#38bdf8;padding:30px;font-size:13px;">Ищем каналы в сети по теме «' + q + '» (8–12 сек)...</div>';
-  const apiBase = "https://api." + "github." + "com/repos/trepet07186-eng/tg-web-reader";
-  const hdrs = { "Authorization": "Bearer " + getTriggerKey(), "Accept": "application/vnd.github.v3+json" };
-  try {
-    await fetch(apiBase + "/actions/workflows/sync.yml/dispatches", {
-      method: "POST", headers: hdrs,
-      body: JSON.stringify({ ref: "main", inputs: { search_query: q } })
-    });
-    let tries = 0;
-    const sp = setInterval(async () => {
-      tries++;
-      try {
-        const r = await fetch(apiBase + "/contents/search_results.json?t=" + Date.now(), { cache: "no-store", headers: hdrs });
-        if (r.ok) {
-          const meta = await r.json();
-          const bin = atob(meta.content.replace(/\s/g, ""));
-          const bytes = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          const res = JSON.parse(new TextDecoder("utf-8").decode(bytes));
-          if (res && res.query && res.query.toLowerCase() === q.toLowerCase()) {
-            clearInterval(sp);
-            if (!res.items || !res.items.length) {
-              box.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px;font-size:13px;">По запросу «' + q + '» каналов не найдено. Попробуйте другое слово.</div>';
-              return;
-            }
-            webCatalogItems = res.items.map(x => ({
-              cat: "Найдено в сети",
-              slug: x.slug,
-              title: x.title + (x.subs ? " [" + x.subs + "]" : "") + (x.desc ? " — " + x.desc : "")
-            }));
-            activeCat = "Найдено в сети";
-            renderCatalog();
-            return;
-          }
-        }
-      } catch (e) {}
-      if (tries >= 16) {
-        clearInterval(sp);
-        box.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px;font-size:13px;">Поиск занял больше времени. Нажмите «Найти в сети» ещё раз.</div>';
-      }
-    }, 2000);
-  } catch (e) {}
-}
 function renderCatalog() {
-  const allCat = [...webCatalogItems, ...CATALOG]; const cats = ["Все", ...Array.from(new Set(allCat.map(x => x.cat)))];
+  const cats = ["Все", ...Array.from(new Set(CATALOG.map(x => x.cat)))];
   const tabs = document.getElementById("cat-tabs");
   tabs.innerHTML = "";
   cats.forEach(c => {
@@ -291,7 +256,7 @@ function renderCatalog() {
   const box = document.getElementById("cat-list");
   box.innerHTML = "";
   const addedLow = new Set(cloudChannels.map(x => x.toLowerCase()));
-  allCat.filter(item => {
+  CATALOG.filter(item => {
     if (activeCat !== "Все" && item.cat !== activeCat) return false;
     if (q && !item.title.toLowerCase().includes(q) && !item.slug.toLowerCase().includes(q) && !item.cat.toLowerCase().includes(q)) return false;
     return true;
@@ -378,23 +343,31 @@ async function loadFeed() {
         const d = JSON.parse(new TextDecoder("utf-8").decode(bytes));
         if (d && Array.isArray(d.posts)) {
           const nowT = Date.now();
-          Object.keys(pendingDel).forEach(k => { if (pendingDel[k] < nowT) delete pendingDel[k]; }); localStorage.setItem("tgr_pdel", JSON.stringify(pendingDel));
+          Object.keys(pendingDel).forEach(k => { if (pendingDel[k] < nowT) delete pendingDel[k]; });
+          localStorage.setItem("tgr_pdel", JSON.stringify(pendingDel));
+
           const cleanChs = {};
           Object.keys(d.channels || {}).forEach(k => { if (!pendingDel[k.toLowerCase()]) cleanChs[k] = d.channels[k]; });
           d.channels = cleanChs;
           d.posts = (d.posts || []).filter(p => !pendingDel[(p.channel || "").toLowerCase()]);
-          Object.keys(pendingAdd).forEach(k => { if (pendingAdd[k] < nowT || cleanChs[k] || Object.keys(cleanChs).some(x => x.toLowerCase() === k)) delete pendingAdd[k]; });
-          const mergedList = Object.keys(cleanChs);
-          Object.keys(pendingAdd).forEach(k => { if (!mergedList.some(x => x.toLowerCase() === k)) mergedList.push(k); });
 
-          const curMaxTs = (d.posts && d.posts.length) ? Math.max(...d.posts.map(p => p.ts || 0)) : 0;
+          Object.keys(pendingAdd).forEach(k => {
+            if (pendingAdd[k] < nowT || Object.keys(cleanChs).some(x => x.toLowerCase() === k)) delete pendingAdd[k];
+          });
+          const mergedList = Object.keys(cleanChs);
+          Object.keys(pendingAdd).forEach(k => {
+            if (!mergedList.some(x => x.toLowerCase() === k)) mergedList.push(k);
+          });
+
+          const curMaxTs = d.posts.length ? Math.max(...d.posts.map(p => p.ts || 0)) : 0;
           if (lastMaxTs > 0 && curMaxTs > lastMaxTs) playSoftPop();
           if (curMaxTs > 0) lastMaxTs = curMaxTs;
 
           feedData = d;
           cloudChannels = mergedList;
           document.getElementById("stat-txt").innerText = feedData.updated_at ? ("Обн: " + feedData.updated_at) : "Готово";
-          renderChannels(); renderFeed();
+          renderChannels();
+          renderFeed();
           return;
         }
       }
@@ -402,7 +375,9 @@ async function loadFeed() {
   } catch (e) {}
 }
 
-document.getElementById("snd-btn").textContent = soundOn ? "🔔" : "🔕"; loadFeed();
+document.getElementById("snd-btn").textContent = soundOn ? "🔔" : "🔕";
+loadCatalogFile();
+loadFeed();
 setInterval(loadFeed, 60000);
 </script>
 </body>
