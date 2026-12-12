@@ -127,13 +127,14 @@ def fetch_channel(slug, limit=20):
 
 def run_catalog_search(query):
     q = (query or "").strip()
+    q_low = q.lower()
     results = []
     seen = set()
+    spam_words = ("казино", "casino", "ставк", "беттинг", "1win", "melbet", "mostbet", "фрибет", "слот", "рулетк", "крипт", "арбитраж", "заработок", "сигнал", "прогноз на спорт")
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36",
-        "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8"
+        "User-Agent": "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 Chrome/125.0 Mobile Safari/537.36",
+        "Accept-Language": "ru-RU,ru;q=0.9"
     }
-    q_enc = urllib.parse.quote(q)
     candidates = []
 
     def add_cand(slug):
@@ -142,27 +143,6 @@ def run_catalog_search(query):
             seen.add(low)
             candidates.append(slug)
 
-    # 1. Поиск по открытым базам/спискам Telegram-каналов на GitHub
-    try:
-        gh_u = "".join(["https://api.", "github.", "com/search/repositories?q="]) + urllib.parse.quote(f"telegram channels {q}") + "&per_page=8"
-        gh_data = json.loads(urllib.request.urlopen(urllib.request.Request(gh_u, headers=headers), timeout=8).read().decode("utf-8", errors="ignore"))
-        for it in gh_data.get("items", []):
-            repo = it.get("full_name", "")
-            br = it.get("default_branch", "main")
-            if not repo:
-                continue
-            for fn in ("README.md", "channels.json", "channels.txt", "list.md"):
-                try:
-                    ru = "".join(["https://raw.", "githubusercontent.", "com/"]) + f"{repo}/{br}/{fn}"
-                    txt = urllib.request.urlopen(urllib.request.Request(ru, headers=headers), timeout=5).read().decode("utf-8", errors="ignore")
-                    for m in re.findall(r'(?:t\.me/|@)([A-Za-z0-9_]{5,35})', txt, re.I):
-                        add_cand(m)
-                except Exception:
-                    pass
-    except Exception:
-        pass
-
-    # 2. Поиск по мобильному индексу Яндекс и DuckDuckGo Lite
     for su, data in (
         ("".join(["https://yandex.", "ru/search/touch/?text="]) + urllib.parse.quote(f"site:t.me/s/ {q}"), None),
         ("".join(["https://lite.duckduckgo.", "com/lite/"]), urllib.parse.urlencode({"q": f"site:t.me/s/ {q}"}).encode("utf-8"))
@@ -175,7 +155,6 @@ def run_catalog_search(query):
         except Exception:
             pass
 
-    # 3. Проверяем найденные каналы напрямую в Telegram (забираем живое название, подписчиков и описание)
     for slug in candidates[:30]:
         try:
             t_req = urllib.request.Request("".join(["https://t.", "me/s/"]) + slug, headers=headers)
@@ -185,7 +164,12 @@ def run_catalog_search(query):
                 continue
             title = re.sub(r'<[^>]+>', '', tm.group(1)).strip() or slug
             dm = re.search(r'tgme_channel_info_description[^>]*>([\s\S]*?)</div>', t_html)
-            desc = re.sub(r'<[^>]+>', ' ', dm.group(1)).strip()[:100] if dm else ""
+            desc = re.sub(r'<[^>]+>', ' ', dm.group(1)).strip()[:110] if dm else ""
+            full_check = (title + " " + desc).lower()
+            if any(sw in full_check for sw in spam_words):
+                continue
+            if q_low[:4] not in full_check and q_low[:4] not in slug.lower():
+                continue
             sm = re.search(r'tgme_channel_info_counter[^>]*><span[^>]*>([^<]+)</span>', t_html)
             subs = sm.group(1).strip() if sm else ""
             results.append({"slug": slug, "title": title, "desc": desc, "subs": subs})
