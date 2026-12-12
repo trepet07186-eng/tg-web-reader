@@ -242,7 +242,7 @@ async function searchWebCatalog() {
           const res = JSON.parse(new TextDecoder("utf-8").decode(bytes));
           if (res && res.query && res.query.toLowerCase() === q.toLowerCase()) {
             clearInterval(sp);
-            webCatalogItems = (res.items || []).map(x => ({ cat: "Найдено в сети", slug: x.slug, title: x.title + (x.subs ? " [" + x.subs + "]" : "") + (x.desc ? " — " + x.desc : "") }));
+            if (!res.items || !res.items.length) { box.innerHTML = "<div style=\"text-align:center;color:#94a3b8;padding:24px;font-size:13px;\">По запросу «" + q + "» открытых каналов не найдено. Попробуйте другое слово.</div>"; return; } webCatalogItems = res.items.map(x => ({ cat: "Найдено в сети", slug: x.slug, title: x.title + (x.subs ? " [" + x.subs + "]" : "") + (x.desc ? " — " + x.desc : "") }));
             activeCat = "Найдено в сети";
             renderCatalog();
             return;
