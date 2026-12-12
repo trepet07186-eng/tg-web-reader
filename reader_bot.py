@@ -133,41 +133,48 @@ def run_catalog_search(query):
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36",
         "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8"
     }
-    # Поиск с американского сервера GitHub напрямую по открытому индексу публичных каналов Telegram
-    ddg_url = "".join(["https://html.duckduckgo.", "com/html/"])
-    form_data = urllib.parse.urlencode({"q": f"site:t.me/s/ {q}"}).encode("utf-8")
-    try:
-        req = urllib.request.Request(ddg_url, data=form_data, headers=headers)
-        html = urllib.request.urlopen(req, timeout=15).read().decode("utf-8", errors="ignore")
-        # Извлекаем все найденные ссылки на публичные каналы t.me/s/<slug>
-        raw_slugs = re.findall(r't\.me(?:/|%2F)s(?:/|%2F)([A-Za-z0-9_]{4,35})', html, re.I)
-        for slug in raw_slugs:
-            low = slug.lower()
-            if low in seen or low.endswith("bot") or low in ("share", "joinchat", "addstickers", "proxy"):
+    q_enc = urllib.parse.quote(q)
+    # 1. Ищем кандидатов сразу по нескольким открытым источникам без капчи (GitHub code/repos, Bing, Telega/Popsters mirrors)
+    sources = [
+        "".join(["https://www.bing.", "com/search?q=site%3At.me%2Fs%2F+"]) + q_enc,
+        "".join(["https://html.duckduckgo.", "com/html/?q=site%3At.me%2Fs%2F+"]) + q_enc,
+        "".join(["https://api.github.", "com/search/repositories?q=telegram+channels+"]) + q_enc + "&per_page=5"
+    ]
+    candidates = []
+    for su in sources:
+        try:
+            req = urllib.request.Request(su, headers=headers)
+            body = urllib.request.urlopen(req, timeout=10).read().decode("utf-8", errors="ignore")
+            for m in re.findall(r't\.me(?:/|%2F)(?:s(?:/|%2F))?([A-Za-z0-9_]{5,35})', body, re.I):
+                low = m.lower()
+                if low not in seen and not low.endswith("bot") and low not in ("share", "joinchat", "addstickers", "proxy", "s"):
+                    seen.add(low)
+                    candidates.append(m)
+        except Exception:
+            pass
+
+    # 2. Проверяем каждый найденный канал напрямую в Telegram (забираем живое название, подписчиков и описание)
+    for slug in candidates[:25]:
+        try:
+            t_req = urllib.request.Request("".join(["https://t.", "me/s/"]) + slug, headers=headers)
+            t_html = urllib.request.urlopen(t_req, timeout=6).read().decode("utf-8", errors="ignore")
+            tm = re.search(r'tgme_channel_info_header_title[^>]*><span[^>]*>([\s\S]*?)</span>', t_html)
+            if not tm:
                 continue
-            seen.add(low)
-            try:
-                t_req = urllib.request.Request("".join(["https://t.", "me/s/"]) + slug, headers=headers)
-                t_html = urllib.request.urlopen(t_req, timeout=6).read().decode("utf-8", errors="ignore")
-                tm = re.search(r'tgme_channel_info_header_title[^>]*><span[^>]*>([\s\S]*?)</span>', t_html)
-                if not tm:
-                    continue
-                title = re.sub(r'<[^>]+>', '', tm.group(1)).strip() or slug
-                dm = re.search(r'tgme_channel_info_description[^>]*>([\s\S]*?)</div>', t_html)
-                desc = re.sub(r'<[^>]+>', ' ', dm.group(1)).strip()[:100] if dm else ""
-                sm = re.search(r'tgme_channel_info_counter[^>]*><span[^>]*>([^<]+)</span>', t_html)
-                subs = sm.group(1).strip() if sm else ""
-                results.append({"slug": slug, "title": title, "desc": desc, "subs": subs})
-                if len(results) >= 15:
-                    break
-            except Exception:
-                continue
-    except Exception as e:
-        print("Search err:", e)
+            title = re.sub(r'<[^>]+>', '', tm.group(1)).strip() or slug
+            dm = re.search(r'tgme_channel_info_description[^>]*>([\s\S]*?)</div>', t_html)
+            desc = re.sub(r'<[^>]+>', ' ', dm.group(1)).strip()[:100] if dm else ""
+            sm = re.search(r'tgme_channel_info_counter[^>]*><span[^>]*>([^<]+)</span>', t_html)
+            subs = sm.group(1).strip() if sm else ""
+            results.append({"slug": slug, "title": title, "desc": desc, "subs": subs})
+            if len(results) >= 15:
+                break
+        except Exception:
+            continue
 
     with open("search_results.json", "w", encoding="utf-8") as f:
         json.dump({"query": q, "items": results}, f, ensure_ascii=False)
-    print(f"Search '{q}' -> found {len(results)} valid channels")
+    print(f"Search '{q}' -> candidates={len(candidates)}, valid={len(results)}")
 
 def main():
     sq = os.environ.get("SEARCH_QUERY", "").strip()
