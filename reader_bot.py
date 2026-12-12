@@ -129,46 +129,31 @@ def run_catalog_search(query):
     q = (query or "").strip()
     results = []
     seen = set()
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36"}
-    q_enc = urllib.parse.quote(q)
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36",
+        "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8"
+    }
+    q_enc = urllib.parse.quote(f"telegram канал {q}")
+    q_site = urllib.parse.quote(f"site:t.me {q}")
+    sources = [
+        "".join(["https://www.mojeek.", "com/search?q="]) + q_site,
+        "".join(["https://swisscows.", "com/ru/web?query="]) + q_site,
+        "".join(["https://telega.", "in/catalog?filter%5Bsearch%5D="]) + urllib.parse.quote(q),
+        "".join(["https://api.github.", "com/search/code?q="]) + urllib.parse.quote(f"t.me {q}")
+    ]
     candidates = []
-
-    # Источник 1: Открытый API поиска репозиториев и списков каналов на GitHub (0 капчи внутри GitHub Actions)
-    try:
-        gh_api = "".join(["https://api.", "github.", "com/search/repositories?q="]) + urllib.parse.quote(f"telegram каналы {q}") + "&per_page=8"
-        data = json.loads(urllib.request.urlopen(urllib.request.Request(gh_api, headers=headers), timeout=10).read().decode("utf-8", errors="ignore"))
-        for item in data.get("items", []):
-            repo_full = item.get("full_name", "")
-            branch = item.get("default_branch", "main")
-            if not repo_full:
-                continue
-            for readme_name in ("README.md", "channels.json", "channels.txt"):
-                try:
-                    raw_u = "".join(["https://raw.", "githubusercontent.", "com/"]) + f"{repo_full}/{branch}/{readme_name}"
-                    txt = urllib.request.urlopen(urllib.request.Request(raw_u, headers=headers), timeout=6).read().decode("utf-8", errors="ignore")
-                    for m in re.findall(r'(?:t\.me/|@)([A-Za-z0-9_]{5,35})', txt, re.I):
-                        low = m.lower()
-                        if low not in seen and not low.endswith("bot"):
-                            seen.add(low)
-                            candidates.append(m)
-                except Exception:
-                    pass
-    except Exception:
-        pass
-
-    # Источник 2: Открытый индекс каталога каналов Telega/Popsters/Combot
-    for su in ("".join(["https://combot.", "org/c?q="]) + q_enc, "".join(["https://tlgrm.", "eu/channels?q="]) + q_enc):
+    for su in sources:
         try:
-            body = urllib.request.urlopen(urllib.request.Request(su, headers=headers), timeout=8).read().decode("utf-8", errors="ignore")
-            for m in re.findall(r'(?:t\.me/|@|channels/)([A-Za-z0-9_]{5,35})', body, re.I):
+            req = urllib.request.Request(su, headers=headers)
+            body = urllib.request.urlopen(req, timeout=8).read().decode("utf-8", errors="ignore")
+            for m in re.findall(r't\.me(?:/|%2F)(?:s(?:/|%2F))?([A-Za-z0-9_]{5,35})', body, re.I):
                 low = m.lower()
-                if low not in seen and not low.endswith("bot") and low not in ("share", "joinchat", "search", "channels"):
+                if low not in seen and not low.endswith("bot") and low not in ("share", "joinchat", "addstickers", "proxy", "s", "telega_in"):
                     seen.add(low)
                     candidates.append(m)
         except Exception:
             pass
 
-    # Проверяем каждый найденный канал напрямую в Telegram (название, подписчики, описание)
     for slug in candidates[:25]:
         try:
             t_req = urllib.request.Request("".join(["https://t.", "me/s/"]) + slug, headers=headers)
