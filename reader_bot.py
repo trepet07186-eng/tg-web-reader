@@ -242,7 +242,7 @@ def main():
     all_posts = []
     for ck, plist in by_ch.items():
         if ck.lower() in valid_low:
-        all_posts.extend(plist[:25])
+            all_posts.extend(plist[:25])
     all_posts.sort(key=lambda x: x["ts"], reverse=True)
 
     used_media = set()
