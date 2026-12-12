@@ -37,6 +37,7 @@ jobs:
           ADD_CHANNEL: ${{ github.event.inputs.add_channel }}
           DEL_CHANNEL: ${{ github.event.inputs.del_channel }}
           SEARCH_QUERY: ${{ github.event.inputs.search_query }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python reader_bot.py
       - name: Push
         run: |
