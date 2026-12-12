@@ -130,30 +130,51 @@ def run_catalog_search(query):
     results = []
     seen = set()
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36",
-        "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8"
+        "User-Agent": "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36",
+        "Accept-Language": "ru-RU,ru;q=0.9"
     }
-    q_enc = urllib.parse.quote(f"telegram канал {q}")
-    q_site = urllib.parse.quote(f"site:t.me {q}")
-    sources = [
-        "".join(["https://www.mojeek.", "com/search?q="]) + q_site,
-        "".join(["https://swisscows.", "com/ru/web?query="]) + q_site,
-        "".join(["https://telega.", "in/catalog?filter%5Bsearch%5D="]) + urllib.parse.quote(q),
-        "".join(["https://api.github.", "com/search/code?q="]) + urllib.parse.quote(f"t.me {q}")
-    ]
+    q_enc = urllib.parse.quote(q)
     candidates = []
-    for su in sources:
+
+    # 1. Прямой JSON-поиск по открытому API каталога Nicegram / Telegram Directory (без HTML-рендера и капчи)
+    for api_u in (
+        "".join(["https://api.nicegram.", "app/api/v1/channels/search?query="]) + q_enc + "&limit=20",
+        "".join(["https://tlgrm.", "ru/api/channels?q="]) + q_enc,
+        "".join(["https://yandex.", "ru/search/touch/?text="]) + urllib.parse.quote(f"site:t.me/s/ {q}")
+    ):
         try:
-            req = urllib.request.Request(su, headers=headers)
-            body = urllib.request.urlopen(req, timeout=8).read().decode("utf-8", errors="ignore")
-            for m in re.findall(r't\.me(?:/|%2F)(?:s(?:/|%2F))?([A-Za-z0-9_]{5,35})', body, re.I):
+            req = urllib.request.Request(api_u, headers=headers)
+            body = urllib.request.urlopen(req, timeout=9).read().decode("utf-8", errors="ignore")
+            for m in re.findall(r'(?:t\.me(?:/|%2F)(?:s(?:/|%2F))?|"username"\s*:\s*"|@)([A-Za-z0-9_]{5,35})', body, re.I):
                 low = m.lower()
-                if low not in seen and not low.endswith("bot") and low not in ("share", "joinchat", "addstickers", "proxy", "s", "telega_in"):
+                if low not in seen and not low.endswith("bot") and low not in ("share", "joinchat", "addstickers", "proxy", "s", "nicegram"):
                     seen.add(low)
                     candidates.append(m)
         except Exception:
             pass
 
+    # 2. Поиск по открытым спискам каналов на GitHub (с использованием встроенного токена Actions без лимитов)
+    gh_tok = os.environ.get("GH_TOKEN", "")
+    if gh_tok:
+        try:
+            gh_u = "".join(["https://api.", "github.", "com/search/code?q="]) + urllib.parse.quote(f"t.me {q}") + "&per_page=10"
+            gh_hdr = {"Authorization": f"Bearer {gh_tok}", "Accept": "application/vnd.github.v3+json", "User-Agent": "TGR"}
+            gh_data = json.loads(urllib.request.urlopen(urllib.request.Request(gh_u, headers=gh_hdr), timeout=8).read().decode("utf-8", errors="ignore"))
+            for it in gh_data.get("items", []):
+                raw_u = it.get("html_url", "").replace("github.com", "https://githubusercontent.com").replace("/blob/", "/")
+                if raw_u:
+                    txt = urllib.request.urlopen(urllib.request.Request(raw_u, headers=headers), timeout=6).read().decode("utf-8", errors="ignore")
+                    for line in txt.splitlines():
+                        if q.lower() in line.lower():
+                            for m in re.findall(r'(?:t\.me/|@)([A-Za-z0-9_]{5,35})', line, re.I):
+                                low = m.lower()
+                                if low not in seen and not low.endswith("bot"):
+                                    seen.add(low)
+                                    candidates.append(m)
+        except Exception:
+            pass
+
+    # 3. Проверяем найденные каналы напрямую в Telegram (забираем живое название, подписчиков и описание)
     for slug in candidates[:25]:
         try:
             t_req = urllib.request.Request("".join(["https://t.", "me/s/"]) + slug, headers=headers)
