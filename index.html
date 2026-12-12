@@ -98,7 +98,7 @@
   <div class="drawer" id="cat-drawer" onclick="if(event.target===this)closeDrawers()">
     <div class="cat-box">
       <div class="dr-head"><b>🔍 Каталог каналов</b><button class="icon-btn" onclick="closeDrawers()">✕</button></div>
-      <div class="add-box"><input type="text" id="cat-q" placeholder="Поиск по каталогу..." oninput="renderCatalog()"></div>
+      <div class="add-box"><input type="text" id="cat-q" placeholder="Тема или слово (напр. космос, авто)..." oninput="renderCatalog()" onkeydown="if(event.key==='Enter')searchWebCatalog()"><button onclick="searchWebCatalog()">Найти в сети</button></div>
       <div class="cat-tabs" id="cat-tabs"></div>
       <div class="ch-list" id="cat-list"></div>
       <div class="cat-apply"><button id="cat-add-btn" onclick="applyCatalogSelection()">Отметьте каналы галочками</button></div>
@@ -136,7 +136,7 @@ const CATALOG = [
   { cat: "Авто", slug: "zr_ru", title: "За рулём" }
 ];
 
-let cloudChannels = []; let pendingDel = {};
+let cloudChannels = []; let pendingDel = JSON.parse(localStorage.getItem("tgr_pdel") || "{}");
 let activeFilter = "ALL";
 let feedData = { updated_at: "", channels: {}, posts: [] };
 let activeCat = "Все";
@@ -178,7 +178,7 @@ async function addChannels(rawList) {
   await triggerCloudSync({ add_channel: slugs.join(",") }, "Подключение (" + slugs.length + ")...");
 }
 
-async function removeChannel(e, slug) { pendingDel[slug.toLowerCase()] = Date.now() + 60000;
+async function removeChannel(e, slug) { pendingDel[slug.toLowerCase()] = Date.now() + 300000; localStorage.setItem("tgr_pdel", JSON.stringify(pendingDel));
   e.stopPropagation();
   cloudChannels = cloudChannels.filter(c => c.toLowerCase() !== slug.toLowerCase());
   if (feedData.channels) delete feedData.channels[slug];
@@ -216,8 +216,45 @@ function renderChannels() {
   });
 }
 
+let webCatalogItems = [];
+async function searchWebCatalog() {
+  const q = (document.getElementById("cat-q").value || "").trim();
+  if (q.length < 2) { alert("Введите слово для поиска каналов (минимум 2 буквы)"); return; }
+  const box = document.getElementById("cat-list");
+  box.innerHTML = '<div style="text-align:center;color:#38bdf8;padding:30px;font-size:13px;">Ищем живые каналы по теме «' + q + '» (10–15 сек)...</div>';
+  const apiBase = "https://api." + "github." + "com/repos/trepet07186-eng/tg-web-reader";
+  const hdrs = { "Authorization": "Bearer " + getTriggerKey(), "Accept": "application/vnd.github.v3+json" };
+  try {
+    await fetch(apiBase + "/actions/workflows/sync.yml/dispatches", {
+      method: "POST", headers: hdrs,
+      body: JSON.stringify({ ref: "main", inputs: { search_query: q } })
+    });
+    let tries = 0;
+    const sp = setInterval(async () => {
+      tries++;
+      try {
+        const r = await fetch(apiBase + "/contents/search_results.json?t=" + Date.now(), { cache: "no-store", headers: hdrs });
+        if (r.ok) {
+          const meta = await r.json();
+          const bin = atob(meta.content.replace(/\s/g, ""));
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const res = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+          if (res && res.query && res.query.toLowerCase() === q.toLowerCase()) {
+            clearInterval(sp);
+            webCatalogItems = (res.items || []).map(x => ({ cat: "Найдено в сети", slug: x.slug, title: x.title + (x.subs ? " [" + x.subs + "]" : "") + (x.desc ? " — " + x.desc : "") }));
+            activeCat = "Найдено в сети";
+            renderCatalog();
+            return;
+          }
+        }
+      } catch (e) {}
+      if (tries >= 14) { clearInterval(sp); box.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px;">Попробуйте другой запрос или выберите из рубрик выше.</div>'; }
+    }, 2500);
+  } catch (e) {}
+}
 function renderCatalog() {
-  const cats = ["Все", ...Array.from(new Set(CATALOG.map(x => x.cat)))];
+  const allCat = [...webCatalogItems, ...CATALOG]; const cats = ["Все", ...Array.from(new Set(allCat.map(x => x.cat)))];
   const tabs = document.getElementById("cat-tabs");
   tabs.innerHTML = "";
   cats.forEach(c => {
@@ -231,7 +268,7 @@ function renderCatalog() {
   const box = document.getElementById("cat-list");
   box.innerHTML = "";
   const addedLow = new Set(cloudChannels.map(x => x.toLowerCase()));
-  CATALOG.filter(item => {
+  allCat.filter(item => {
     if (activeCat !== "Все" && item.cat !== activeCat) return false;
     if (q && !item.title.toLowerCase().includes(q) && !item.slug.toLowerCase().includes(q)) return false;
     return true;
@@ -318,7 +355,7 @@ async function loadFeed() {
         const d = JSON.parse(new TextDecoder("utf-8").decode(bytes));
         if (d && Array.isArray(d.posts)) {
           const nowT = Date.now();
-          Object.keys(pendingDel).forEach(k => { if (pendingDel[k] < nowT) delete pendingDel[k]; });
+          Object.keys(pendingDel).forEach(k => { if (pendingDel[k] < nowT) delete pendingDel[k]; }); localStorage.setItem("tgr_pdel", JSON.stringify(pendingDel));
           const cleanChs = {};
           Object.keys(d.channels || {}).forEach(k => { if (!pendingDel[k.toLowerCase()]) cleanChs[k] = d.channels[k]; });
           d.channels = cleanChs;
