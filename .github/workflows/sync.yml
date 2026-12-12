@@ -11,6 +11,9 @@ on:
       del_channel:
         required: false
         default: ""
+      search_query:
+        required: false
+        default: ""
 
 concurrency:
   group: tg-reader-sync
@@ -33,12 +36,13 @@ jobs:
         env:
           ADD_CHANNEL: ${{ github.event.inputs.add_channel }}
           DEL_CHANNEL: ${{ github.event.inputs.del_channel }}
+          SEARCH_QUERY: ${{ github.event.inputs.search_query }}
         run: python reader_bot.py
       - name: Push
         run: |
           git config user.name "TGReader-Bot"
           git config user.email "bot@users.noreply.github.com"
-          git add channels.json feed.json media
+          git add channels.json feed.json search_results.json media
           if ! git diff --staged --quiet; then
             if [ "$(git log -1 --pretty=%s)" = "Reader auto-sync" ]; then
               git commit --amend -m "Reader auto-sync" && git push --force-with-lease
