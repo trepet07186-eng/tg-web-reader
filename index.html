@@ -221,7 +221,7 @@ async function searchWebCatalog() {
   const q = (document.getElementById("cat-q").value || "").trim();
   if (q.length < 2) { alert("Введите слово для поиска каналов (минимум 2 буквы)"); return; }
   const box = document.getElementById("cat-list");
-  box.innerHTML = '<div style="text-align:center;color:#38bdf8;padding:30px;font-size:13px;">Ищем живые каналы по теме «' + q + '» (10–15 сек)...</div>';
+  box.innerHTML = '<div style="text-align:center;color:#38bdf8;padding:30px;font-size:13px;">Ищем каналы в сети по теме «' + q + '» (8–12 сек)...</div>';
   const apiBase = "https://api." + "github." + "com/repos/trepet07186-eng/tg-web-reader";
   const hdrs = { "Authorization": "Bearer " + getTriggerKey(), "Accept": "application/vnd.github.v3+json" };
   try {
@@ -242,15 +242,26 @@ async function searchWebCatalog() {
           const res = JSON.parse(new TextDecoder("utf-8").decode(bytes));
           if (res && res.query && res.query.toLowerCase() === q.toLowerCase()) {
             clearInterval(sp);
-            if (!res.items || !res.items.length) { box.innerHTML = "<div style=\"text-align:center;color:#94a3b8;padding:24px;font-size:13px;\">По запросу «" + q + "» открытых каналов не найдено. Попробуйте другое слово.</div>"; return; } webCatalogItems = res.items.map(x => ({ cat: "Найдено в сети", slug: x.slug, title: x.title + (x.subs ? " [" + x.subs + "]" : "") + (x.desc ? " — " + x.desc : "") }));
+            if (!res.items || !res.items.length) {
+              box.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px;font-size:13px;">По запросу «' + q + '» каналов не найдено. Попробуйте другое слово.</div>';
+              return;
+            }
+            webCatalogItems = res.items.map(x => ({
+              cat: "Найдено в сети",
+              slug: x.slug,
+              title: x.title + (x.subs ? " [" + x.subs + "]" : "") + (x.desc ? " — " + x.desc : "")
+            }));
             activeCat = "Найдено в сети";
             renderCatalog();
             return;
           }
         }
       } catch (e) {}
-      if (tries >= 14) { clearInterval(sp); box.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px;">Попробуйте другой запрос или выберите из рубрик выше.</div>'; }
-    }, 2500);
+      if (tries >= 16) {
+        clearInterval(sp);
+        box.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px;font-size:13px;">Поиск занял больше времени. Нажмите «Найти в сети» ещё раз.</div>';
+      }
+    }, 2000);
   } catch (e) {}
 }
 function renderCatalog() {
@@ -270,7 +281,7 @@ function renderCatalog() {
   const addedLow = new Set(cloudChannels.map(x => x.toLowerCase()));
   allCat.filter(item => {
     if (activeCat !== "Все" && item.cat !== activeCat) return false;
-    if (q && !item.title.toLowerCase().includes(q) && !item.slug.toLowerCase().includes(q)) return false;
+    if (activeCat !== "Найдено в сети" && q && !item.title.toLowerCase().includes(q) && !item.slug.toLowerCase().includes(q)) return false;
     return true;
   }).forEach(item => {
     const isAdded = addedLow.has(item.slug.toLowerCase());
