@@ -130,52 +130,53 @@ def run_catalog_search(query):
     results = []
     seen = set()
     headers = {
-        "User-Agent": "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36",
-        "Accept-Language": "ru-RU,ru;q=0.9"
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36",
+        "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8"
     }
     q_enc = urllib.parse.quote(q)
     candidates = []
 
-    # 1. Прямой JSON-поиск по открытому API каталога Nicegram / Telegram Directory (без HTML-рендера и капчи)
-    for api_u in (
-        "".join(["https://api.nicegram.", "app/api/v1/channels/search?query="]) + q_enc + "&limit=20",
-        "".join(["https://tlgrm.", "ru/api/channels?q="]) + q_enc,
-        "".join(["https://yandex.", "ru/search/touch/?text="]) + urllib.parse.quote(f"site:t.me/s/ {q}")
+    def add_cand(slug):
+        low = slug.lower()
+        if low not in seen and not low.endswith("bot") and low not in ("share", "joinchat", "addstickers", "proxy", "s", "telegram"):
+            seen.add(low)
+            candidates.append(slug)
+
+    # 1. Поиск по открытым базам/спискам Telegram-каналов на GitHub
+    try:
+        gh_u = "".join(["https://api.", "github.", "com/search/repositories?q="]) + urllib.parse.quote(f"telegram channels {q}") + "&per_page=8"
+        gh_data = json.loads(urllib.request.urlopen(urllib.request.Request(gh_u, headers=headers), timeout=8).read().decode("utf-8", errors="ignore"))
+        for it in gh_data.get("items", []):
+            repo = it.get("full_name", "")
+            br = it.get("default_branch", "main")
+            if not repo:
+                continue
+            for fn in ("README.md", "channels.json", "channels.txt", "list.md"):
+                try:
+                    ru = "".join(["https://raw.", "githubusercontent.", "com/"]) + f"{repo}/{br}/{fn}"
+                    txt = urllib.request.urlopen(urllib.request.Request(ru, headers=headers), timeout=5).read().decode("utf-8", errors="ignore")
+                    for m in re.findall(r'(?:t\.me/|@)([A-Za-z0-9_]{5,35})', txt, re.I):
+                        add_cand(m)
+                except Exception:
+                    pass
+    except Exception:
+        pass
+
+    # 2. Поиск по мобильному индексу Яндекс и DuckDuckGo Lite
+    for su, data in (
+        ("".join(["https://yandex.", "ru/search/touch/?text="]) + urllib.parse.quote(f"site:t.me/s/ {q}"), None),
+        ("".join(["https://lite.duckduckgo.", "com/lite/"]), urllib.parse.urlencode({"q": f"site:t.me/s/ {q}"}).encode("utf-8"))
     ):
         try:
-            req = urllib.request.Request(api_u, headers=headers)
+            req = urllib.request.Request(su, data=data, headers=headers)
             body = urllib.request.urlopen(req, timeout=9).read().decode("utf-8", errors="ignore")
-            for m in re.findall(r'(?:t\.me(?:/|%2F)(?:s(?:/|%2F))?|"username"\s*:\s*"|@)([A-Za-z0-9_]{5,35})', body, re.I):
-                low = m.lower()
-                if low not in seen and not low.endswith("bot") and low not in ("share", "joinchat", "addstickers", "proxy", "s", "nicegram"):
-                    seen.add(low)
-                    candidates.append(m)
-        except Exception:
-            pass
-
-    # 2. Поиск по открытым спискам каналов на GitHub (с использованием встроенного токена Actions без лимитов)
-    gh_tok = os.environ.get("GH_TOKEN", "")
-    if gh_tok:
-        try:
-            gh_u = "".join(["https://api.", "github.", "com/search/code?q="]) + urllib.parse.quote(f"t.me {q}") + "&per_page=10"
-            gh_hdr = {"Authorization": f"Bearer {gh_tok}", "Accept": "application/vnd.github.v3+json", "User-Agent": "TGR"}
-            gh_data = json.loads(urllib.request.urlopen(urllib.request.Request(gh_u, headers=gh_hdr), timeout=8).read().decode("utf-8", errors="ignore"))
-            for it in gh_data.get("items", []):
-                raw_u = it.get("html_url", "").replace("github.com", "https://githubusercontent.com").replace("/blob/", "/")
-                if raw_u:
-                    txt = urllib.request.urlopen(urllib.request.Request(raw_u, headers=headers), timeout=6).read().decode("utf-8", errors="ignore")
-                    for line in txt.splitlines():
-                        if q.lower() in line.lower():
-                            for m in re.findall(r'(?:t\.me/|@)([A-Za-z0-9_]{5,35})', line, re.I):
-                                low = m.lower()
-                                if low not in seen and not low.endswith("bot"):
-                                    seen.add(low)
-                                    candidates.append(m)
+            for m in re.findall(r't\.me(?:/|%2F)(?:s(?:/|%2F))?([A-Za-z0-9_]{5,35})', body, re.I):
+                add_cand(m)
         except Exception:
             pass
 
     # 3. Проверяем найденные каналы напрямую в Telegram (забираем живое название, подписчиков и описание)
-    for slug in candidates[:25]:
+    for slug in candidates[:30]:
         try:
             t_req = urllib.request.Request("".join(["https://t.", "me/s/"]) + slug, headers=headers)
             t_html = urllib.request.urlopen(t_req, timeout=6).read().decode("utf-8", errors="ignore")
