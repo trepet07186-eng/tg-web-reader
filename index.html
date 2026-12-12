@@ -98,7 +98,7 @@
   <div class="drawer" id="cat-drawer" onclick="if(event.target===this)closeDrawers()">
     <div class="cat-box">
       <div class="dr-head"><b>🔍 Каталог каналов</b><button class="icon-btn" onclick="closeDrawers()">✕</button></div>
-      <div class="add-box"><input type="text" id="cat-q" placeholder="Тема или слово (напр. космос, авто)..." oninput="renderCatalog()" onkeydown="if(event.key==='Enter')searchWebCatalog()"><button onclick="searchWebCatalog()">Найти в сети</button></div>
+      <div class="add-box"><input type="text" id="cat-q" placeholder="Фильтр по названию, рубрике или @username..." oninput="renderCatalog()"></div>
       <div class="cat-tabs" id="cat-tabs"></div>
       <div class="ch-list" id="cat-list"></div>
       <div class="cat-apply"><button id="cat-add-btn" onclick="applyCatalogSelection()">Отметьте каналы галочками</button></div>
@@ -112,6 +112,12 @@ const CATALOG = [
   { cat: "Оповещения", slug: "locatorru", title: "Локатор России" },
   { cat: "Оповещения", slug: "lpr1_treugolnik", title: "LPR Оповещения" },
   { cat: "Оповещения", slug: "mchs_official", title: "МЧС России" },
+  { cat: "Регионы ПФО", slug: "marimedia", title: "МариМедиа (Йошкар-Ола)" },
+  { cat: "Регионы ПФО", slug: "pg12_ru", title: "Pro Город Йошкар-Ола" },
+  { cat: "Регионы ПФО", slug: "chp_yola", title: "ЧП Йошкар-Ола" },
+  { cat: "Регионы ПФО", slug: "inkazanru", title: "Inkazan (Казань)" },
+  { cat: "Регионы ПФО", slug: "cheb_ru", title: "Чебоксары.ру" },
+  { cat: "Регионы ПФО", slug: "nn_ru", title: "НН.ру (Нижний Новгород)" },
   { cat: "Новости", slug: "rian_ru", title: "РИА Новости" },
   { cat: "Новости", slug: "tass_agency", title: "ТАСС" },
   { cat: "Новости", slug: "readovkanews", title: "Readovka" },
@@ -124,6 +130,10 @@ const CATALOG = [
   { cat: "СВО / Аналитика", slug: "dva_majors", title: "Два майора" },
   { cat: "СВО / Аналитика", slug: "milinfolive", title: "Военный Осведомитель" },
   { cat: "СВО / Аналитика", slug: "epoddubny", title: "Поддубный" },
+  { cat: "Рыбалка и охота", slug: "rybalka_ohota_ru", title: "Рыбалка и Охота" },
+  { cat: "Рыбалка и охота", slug: "fish_hunter", title: "Дневник Рыбака" },
+  { cat: "Рыбалка и охота", slug: "ohotniki_ru", title: "Охотники.ру" },
+  { cat: "Рыбалка и охота", slug: "pro_rybalku", title: "Про Рыбалку" },
   { cat: "Технологии и ИИ", slug: "ai_newz", title: "AI News" },
   { cat: "Технологии и ИИ", slug: "exploitex", title: "Эксплойт" },
   { cat: "Технологии и ИИ", slug: "rozetked", title: "Rozetked" },
@@ -134,10 +144,11 @@ const CATALOG = [
   { cat: "Наука и космос", slug: "nakedspace", title: "Naked Science" },
   { cat: "Авто", slug: "autoru_news", title: "Авто.ру" },
   { cat: "Авто", slug: "zr_ru", title: "За рулём" },
-  { cat: "Рыбалка и охота", slug: "rybalka_ohota_ru", title: "Рыбалка и Охота" },
-  { cat: "Рыбалка и охота", slug: "fish_hunter", title: "Дневник Рыбака" },
-  { cat: "Рыбалка и охота", slug: "ohotniki_ru", title: "Охотники.ру" },
-  { cat: "Рыбалка и охота", slug: "pro_rybalku", title: "Про Рыбалку" }
+  { cat: "Авто", slug: "kolesaru", title: "Колёса.ру" },
+  { cat: "История и культура", slug: "arzamaslive", title: "Arzamas" },
+  { cat: "История и культура", slug: "diletant_media", title: "Дилетант" },
+  { cat: "Кино и юмор", slug: "kinopoisk", title: "Кинопоиск" },
+  { cat: "Кино и юмор", slug: "dvachannel", title: "Двач" }
 ];
 
 let cloudChannels = []; let pendingDel = JSON.parse(localStorage.getItem("tgr_pdel") || "{}");
@@ -285,7 +296,7 @@ function renderCatalog() {
   const addedLow = new Set(cloudChannels.map(x => x.toLowerCase()));
   allCat.filter(item => {
     if (activeCat !== "Все" && item.cat !== activeCat) return false;
-    if (activeCat !== "Найдено в сети" && q && !item.title.toLowerCase().includes(q) && !item.slug.toLowerCase().includes(q)) return false;
+    if (q && !item.title.toLowerCase().includes(q) && !item.slug.toLowerCase().includes(q) && !item.cat.toLowerCase().includes(q)) return false;
     return true;
   }).forEach(item => {
     const isAdded = addedLow.has(item.slug.toLowerCase());
