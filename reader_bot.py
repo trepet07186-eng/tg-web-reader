@@ -1,4 +1,4 @@
-import os, re, json, hashlib, urllib.request
+import os, re, json, hashlib, urllib.request, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 
@@ -125,7 +125,60 @@ def fetch_channel(slug, limit=20):
         })
     return {"title": ch_title, "avatar": url_map.get(av_raw, "")}, posts
 
+def run_catalog_search(query):
+    q = (query or "").strip()
+    results = []
+    seen = set()
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36"}
+    # Поиск по открытым каталогам каналов (без платных витрин)
+    urls = [
+        "".join(["https://tlgrm.", "ru/channels?q="]) + urllib.parse.quote(q),
+        "".join(["https://ru.tgchannels.", "org/search?q="]) + urllib.parse.quote(q)
+    ]
+    for u in urls:
+        try:
+            req = urllib.request.Request(u, headers=headers)
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                html = resp.read().decode("utf-8", errors="ignore")
+            for m in re.finditer(r'(?:t\.me/|@)([A-Za-z0-9_]{5,35})', html):
+                slug = m.group(1)
+                low = slug.lower()
+                if low in seen or any(bad in low for bad in ("tlgrm", "tgstat", "telemetr", "bot", "share", "joinchat")):
+                    continue
+                seen.add(low)
+                # Проверяем реальное название и описание канала напрямую в Telegram
+                title, desc, subs = slug, "", ""
+                try:
+                    t_req = urllib.request.Request("".join(["https://t.", "me/s/"]) + slug, headers=headers)
+                    t_html = urllib.request.urlopen(t_req, timeout=6).read().decode("utf-8", errors="ignore")
+                    tm = re.search(r'tgme_channel_info_header_title[^>]*><span[^>]*>([\s\S]*?)</span>', t_html)
+                    if not tm:
+                        continue
+                    title = re.sub(r'<[^>]+>', '', tm.group(1)).strip() or slug
+                    dm = re.search(r'tgme_channel_info_description[^>]*>([\s\S]*?)</div>', t_html)
+                    if dm:
+                        desc = re.sub(r'<[^>]+>', ' ', dm.group(1)).strip()[:110]
+                    sm = re.search(r'tgme_channel_info_counter[^>]*><span[^>]*>([^<]+)</span>', t_html)
+                    if sm:
+                        subs = sm.group(1).strip()
+                except Exception:
+                    continue
+                results.append({"slug": slug, "title": title, "desc": desc, "subs": subs})
+                if len(results) >= 15:
+                    break
+        except Exception:
+            pass
+        if len(results) >= 15:
+            break
+    with open("search_results.json", "w", encoding="utf-8") as f:
+        json.dump({"query": q, "items": results}, f, ensure_ascii=False)
+    print(f"Search '{q}' -> found {len(results)} valid channels")
+
 def main():
+    sq = os.environ.get("SEARCH_QUERY", "").strip()
+    if sq:
+        run_catalog_search(sq)
+        return
     channels = []
     if os.path.exists(CH_FILE):
         try:
@@ -167,8 +220,11 @@ def main():
         ch_meta[slug] = meta
         by_ch[slug] = posts[:25]
 
+    valid_low = {c.lower() for c in channels}
+    ch_meta = {k: v for k, v in ch_meta.items() if k.lower() in valid_low}
     all_posts = []
-    for plist in by_ch.values():
+    for ck, plist in by_ch.items():
+        if ck.lower() in valid_low:
         all_posts.extend(plist[:25])
     all_posts.sort(key=lambda x: x["ts"], reverse=True)
 
