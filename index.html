@@ -107,49 +107,20 @@
 </div>
 <div class="lightbox" id="lightbox" onclick="this.style.display='none'"><img id="lb-img" src=""></div>
 <script>
-const CATALOG = [
-  { cat: "Оповещения", slug: "Kazan_BPLA_716", title: "БПЛА по ПФО" },
-  { cat: "Оповещения", slug: "locatorru", title: "Локатор России" },
-  { cat: "Оповещения", slug: "lpr1_treugolnik", title: "LPR Оповещения" },
-  { cat: "Оповещения", slug: "mchs_official", title: "МЧС России" },
-  { cat: "Регионы ПФО", slug: "marimedia", title: "МариМедиа (Йошкар-Ола)" },
-  { cat: "Регионы ПФО", slug: "pg12_ru", title: "Pro Город Йошкар-Ола" },
-  { cat: "Регионы ПФО", slug: "chp_yola", title: "ЧП Йошкар-Ола" },
-  { cat: "Регионы ПФО", slug: "inkazanru", title: "Inkazan (Казань)" },
-  { cat: "Регионы ПФО", slug: "cheb_ru", title: "Чебоксары.ру" },
-  { cat: "Регионы ПФО", slug: "nn_ru", title: "НН.ру (Нижний Новгород)" },
-  { cat: "Новости", slug: "rian_ru", title: "РИА Новости" },
-  { cat: "Новости", slug: "tass_agency", title: "ТАСС" },
-  { cat: "Новости", slug: "readovkanews", title: "Readovka" },
-  { cat: "Новости", slug: "mash", title: "Mash" },
-  { cat: "Новости", slug: "bazabazon", title: "Baza" },
-  { cat: "Новости", slug: "shot_shot", title: "SHOT" },
-  { cat: "Новости", slug: "ostorozhno_novosti", title: "Осторожно, новости" },
-  { cat: "СВО / Аналитика", slug: "boris_rozhin", title: "Colonelcassad" },
-  { cat: "СВО / Аналитика", slug: "rybar", title: "Рыбарь" },
-  { cat: "СВО / Аналитика", slug: "dva_majors", title: "Два майора" },
-  { cat: "СВО / Аналитика", slug: "milinfolive", title: "Военный Осведомитель" },
-  { cat: "СВО / Аналитика", slug: "epoddubny", title: "Поддубный" },
-  { cat: "Рыбалка и охота", slug: "rybalka_ohota_ru", title: "Рыбалка и Охота" },
-  { cat: "Рыбалка и охота", slug: "fish_hunter", title: "Дневник Рыбака" },
-  { cat: "Рыбалка и охота", slug: "ohotniki_ru", title: "Охотники.ру" },
-  { cat: "Рыбалка и охота", slug: "pro_rybalku", title: "Про Рыбалку" },
-  { cat: "Технологии и ИИ", slug: "ai_newz", title: "AI News" },
-  { cat: "Технологии и ИИ", slug: "exploitex", title: "Эксплойт" },
-  { cat: "Технологии и ИИ", slug: "rozetked", title: "Rozetked" },
-  { cat: "Технологии и ИИ", slug: "wylsacom", title: "Wylsacom" },
-  { cat: "Технологии и ИИ", slug: "habr_com", title: "Хабр" },
-  { cat: "Наука и космос", slug: "nplus1", title: "N + 1" },
-  { cat: "Наука и космос", slug: "roscosmos_gk", title: "Роскосмос" },
-  { cat: "Наука и космос", slug: "nakedspace", title: "Naked Science" },
-  { cat: "Авто", slug: "autoru_news", title: "Авто.ру" },
-  { cat: "Авто", slug: "zr_ru", title: "За рулём" },
-  { cat: "Авто", slug: "kolesaru", title: "Колёса.ру" },
-  { cat: "История и культура", slug: "arzamaslive", title: "Arzamas" },
-  { cat: "История и культура", slug: "diletant_media", title: "Дилетант" },
-  { cat: "Кино и юмор", slug: "kinopoisk", title: "Кинопоиск" },
-  { cat: "Кино и юмор", slug: "dvachannel", title: "Двач" }
-];
+let CATALOG = [];
+async function loadCatalogFile() {
+  try {
+    const r = await fetch("catalog.json?t=" + Date.now(), { cache: "no-store" });
+    if (r.ok) {
+      const arr = await r.json();
+      if (Array.isArray(arr) && arr.length) {
+        CATALOG = arr;
+        if (document.getElementById("cat-drawer").classList.contains("open")) renderCatalog();
+      }
+    }
+  } catch (e) {}
+}
+loadCatalogFile();
 
 let cloudChannels = []; let pendingDel = JSON.parse(localStorage.getItem("tgr_pdel") || "{}");
 let activeFilter = "ALL";
